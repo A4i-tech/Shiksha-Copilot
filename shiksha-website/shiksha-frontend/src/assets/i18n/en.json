@@ -1184,7 +1184,7 @@
   "Lesson Plan Type-5E": [
     {
       "rule": "state == 'Telangana'",
-      "value": "Period Plan Type-5E"
+      "value": "Period Plan"
     },
     "Lesson Plan Type-5E"
   ],
@@ -1413,7 +1413,7 @@
   "Write the 5E lesson plan of a period for an assigned chapter": [
     {
       "rule": "state == 'Telangana'",
-      "value": "Write the 5E period plan for an assigned chapter"
+      "value": "Write the period plan for an assigned chapter"
     },
     "Write the 5E lesson plan of a period for an assigned chapter"
   ],
@@ -1560,5 +1560,25 @@
   "{{singular}} sent back to draft": "{{singular}} sent back to draft",
   "{{singular}} added successfully": "{{singular}} added successfully",
   "{{singular}} updated successfully": "{{singular}} updated successfully",
-  "Resource plan": "Resource plan"
+  "Resource plan": "Resource plan",
+  "You can create 3 types of content:": "You can create 3 types of content:",
+  "Lesson Resource: includes activities, examples, extra questions.": "Lesson Resource: includes activities, examples, extra questions.",
+  "Lesson Plan: what to teach in one class.": [
+    {
+      "rule": "state == 'Telangana'",
+      "value": "Period Plan: what to teach in one class."
+    },
+    "Lesson Plan: what to teach in one class."
+  ],
+  "Presentation: classroom-ready slides with images.": "Presentation: classroom-ready slides with images.",
+  "Generate New Content": "Generate New Content",
+  "Generate New Lesson Plan": [
+    {
+      "rule": "state == 'Telangana'",
+      "value": "Generate New Period Plan"
+    },
+    "Generate New Lesson Plan"
+  ],
+  "Period Plan: what to teach in one class.": "Period Plan: what to teach in one class.",
+  "Write the period plan for an assigned chapter": "Write the period plan for an assigned chapter"
 }
