@@ -967,5 +967,10 @@
   "Select teacher": "ಶಿಕ್ಷಕರನ್ನು ಆಯ್ಕೆಮಾಡಿ",
   "New role": "ಹೊಸ ಪಾತ್ರ",
   "Select a role": "ಪಾತ್ರವನ್ನು ಆಯ್ಕೆಮಾಡಿ",
-  "Each row needs the phone number of an existing teacher and the school role name, for example Power Teacher.": "ಪ್ರತಿ ಸಾಲಿನಲ್ಲಿ ಅಸ್ತಿತ್ವದಲ್ಲಿರುವ ಶಿಕ್ಷಕರ ಫೋನ್ ಸಂಖ್ಯೆ ಮತ್ತು ಶಾಲೆಯ ಪಾತ್ರದ ಹೆಸರು ಇರಬೇಕು, ಉದಾಹರಣೆಗೆ Power Teacher."
+  "Each row needs the phone number of an existing teacher and the school role name, for example Power Teacher.": "ಪ್ರತಿ ಸಾಲಿನಲ್ಲಿ ಅಸ್ತಿತ್ವದಲ್ಲಿರುವ ಶಿಕ್ಷಕರ ಫೋನ್ ಸಂಖ್ಯೆ ಮತ್ತು ಶಾಲೆಯ ಪಾತ್ರದ ಹೆಸರು ಇರಬೇಕು, ಉದಾಹರಣೆಗೆ Power Teacher.",
+  "Generation options": "ರಚನೆ ಆಯ್ಕೆಗಳು",
+  "Generate New Period Plan": "ಹೊಸ ಪಿರಿಯಡ್ ಯೋಜನೆಯನ್ನು ರಚಿಸಿ",
+  "Generate New Question Paper": "ಹೊಸ ಪ್ರಶ್ನೆ ಪತ್ರಿಕೆಯನ್ನು ರಚಿಸಿ",
+  "Generate New Lesson Resource": "ಹೊಸ ಪಾಠ ಸಂಪನ್ಮೂಲವನ್ನು ರಚಿಸಿ",
+  "Generate New Presentation": "ಹೊಸ ಪ್ರೆಸೆಂಟೇಶನ್ ರಚಿಸಿ"
 }

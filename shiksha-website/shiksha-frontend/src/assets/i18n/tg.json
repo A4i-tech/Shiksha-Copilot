@@ -1020,5 +1020,10 @@
   "Select teacher": "ఉపాధ్యాయుడిని ఎంచుకోండి",
   "New role": "కొత్త పాత్ర",
   "Select a role": "పాత్రను ఎంచుకోండి",
-  "Each row needs the phone number of an existing teacher and the school role name, for example Power Teacher.": "ప్రతి వరుసలో ఉన్న ఉపాధ్యాయుని ఫోన్ నంబర్ మరియు పాఠశాల పాత్ర పేరు ఉండాలి, ఉదాహరణకు Power Teacher."
+  "Each row needs the phone number of an existing teacher and the school role name, for example Power Teacher.": "ప్రతి వరుసలో ఉన్న ఉపాధ్యాయుని ఫోన్ నంబర్ మరియు పాఠశాల పాత్ర పేరు ఉండాలి, ఉదాహరణకు Power Teacher.",
+  "Generation options": "రూపకల్పన ఎంపికలు",
+  "Generate New Period Plan": "కొత్త పీరియడ్ ప్రణాళికను రూపొందించండి",
+  "Generate New Question Paper": "కొత్త ప్రశ్నపత్రాన్ని రూపొందించండి",
+  "Generate New Lesson Resource": "కొత్త పాఠ్య వనరును రూపొందించండి",
+  "Generate New Presentation": "కొత్త ప్రెజెంటేషన్‌ను రూపొందించండి"
 }
