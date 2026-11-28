@@ -1561,16 +1561,6 @@
   "{{singular}} added successfully": "{{singular}} added successfully",
   "{{singular}} updated successfully": "{{singular}} updated successfully",
   "Resource plan": "Resource plan",
-  "You can create 3 types of content:": "You can create 3 types of content:",
-  "Lesson Resource: includes activities, examples, extra questions.": "Lesson Resource: includes activities, examples, extra questions.",
-  "Lesson Plan: what to teach in one class.": [
-    {
-      "rule": "state == 'Telangana'",
-      "value": "Period Plan: what to teach in one class."
-    },
-    "Lesson Plan: what to teach in one class."
-  ],
-  "Presentation: classroom-ready slides with images.": "Presentation: classroom-ready slides with images.",
   "Generate New Content": "Generate New Content",
   "Generate New Lesson Plan": [
     {
@@ -1579,6 +1569,11 @@
     },
     "Generate New Lesson Plan"
   ],
-  "Period Plan: what to teach in one class.": "Period Plan: what to teach in one class.",
-  "Write the period plan for an assigned chapter": "Write the period plan for an assigned chapter"
+  "Write the period plan for an assigned chapter": "Write the period plan for an assigned chapter",
+  "includes activities, examples, extra questions": "includes activities, examples, extra questions",
+  "what to teach in one class": "what to teach in one class",
+  "classroom-ready slides with images": "classroom-ready slides with images",
+  "You can create {{count}} types of content:": "You can create {{count}} types of content:",
+  "You can create 1 type of content:": "You can create 1 type of content:",
+  "Presentation": "Presentation"
 }
