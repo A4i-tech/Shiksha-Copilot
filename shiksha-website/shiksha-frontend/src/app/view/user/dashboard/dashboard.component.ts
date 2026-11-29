@@ -193,7 +193,7 @@ export class DashboardComponent implements OnInit, AfterViewInit {
    */
   getVisibleGenerationOptions(): VisibleGenerationOption[] {
     const allowed = GENERATION_OPTIONS.filter((option) =>
-      option.permissions.every((permission) => this.utiltyService.hasPermission([permission])),
+      option.permissions.every((permission) => !!this.utiltyService.getPermission(permission)),
     );
     const primaryCount = allowed.filter((option) => option.primary).length;
     return allowed.map((option) => ({
