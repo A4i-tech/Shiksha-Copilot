@@ -1,9 +1,8 @@
-import { GENERATION_TILE_IMAGES } from 'src/app/shared/components/generation-tile/generation-tile.component';
 
 /**
  * Home page generation tiles (issue #677).
  *
- * Images come from the shared GENERATION_TILE_IMAGES map (design-approved #677 illustrations).
+ * `image` values are the design-approved tile illustrations (120x80 SVG, from the #677 Figma).
  */
 export interface GenerationOption {
   id: string;
@@ -28,7 +27,7 @@ export const GENERATION_OPTIONS: GenerationOption[] = [
     label: 'Generate New Period Plan',
     route: '/content-generation/lesson-plan',
     permissions: ['content.view', 'lesson-plan.generate'],
-    image: GENERATION_TILE_IMAGES.periodPlan,
+    image: 'assets/images/home-tile-period-plan.svg',
     primary: true,
     testId: 'generate-period-plan-tile',
   },
@@ -37,7 +36,7 @@ export const GENERATION_OPTIONS: GenerationOption[] = [
     label: 'Generate New Question Paper',
     route: '/question-papers/generate',
     permissions: ['question-paper.generate'],
-    image: GENERATION_TILE_IMAGES.questionPaper,
+    image: 'assets/images/home-tile-question-paper.svg',
     primary: true,
     testId: 'generate-question-paper-tile',
   },
@@ -46,7 +45,7 @@ export const GENERATION_OPTIONS: GenerationOption[] = [
     label: 'Generate New Lesson Resource',
     route: '/content-generation/lesson-resources',
     permissions: ['content.view', 'lesson-resource.generate'],
-    image: GENERATION_TILE_IMAGES.lessonResource,
+    image: 'assets/images/home-tile-lesson-resource.svg',
     primary: false,
     testId: 'generate-lesson-resource-tile',
   },
@@ -55,7 +54,7 @@ export const GENERATION_OPTIONS: GenerationOption[] = [
     label: 'Generate New Presentation',
     route: '/content-generation/presentation',
     permissions: ['content.view', 'presentation.generate.arbitrary'],
-    image: GENERATION_TILE_IMAGES.presentation,
+    image: 'assets/images/home-tile-presentation.svg',
     primary: false,
     testId: 'generate-presentation-tile',
   },
