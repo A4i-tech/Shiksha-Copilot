@@ -6,6 +6,7 @@ const {
   requirePermission,
   requireUnscopedPermission,
 } = require("../../../middlewares/auth");
+const { requestContext, currentTelemetryUserId } = require("../../../config/telemetry.identity");
 
 jest.mock("jsonwebtoken");
 jest.mock("../../../models/user.model");
@@ -88,6 +89,66 @@ describe("permission authentication middleware", () => {
   it.each(["GLOBAL", "UNBOUND"])("accepts a %s grant as unscoped", (scopeType) => {
     const next = jest.fn();
     requireUnscopedPermission("role.manage")({ permissions: [{ permission: "role.manage", scopeType }] }, {}, next);
+    expect(next).toHaveBeenCalled();
+  });
+});
+
+describe("isAuthenticated telemetry identity", () => {
+  const activeUser = {
+    roles: [],
+    isDeleted: false,
+    isLoginAllowed: true,
+  };
+  const res = () => ({ status: jest.fn().mockReturnThis(), json: jest.fn().mockReturnThis() });
+  const runInRequest = (req, response) => new Promise((resolve) => {
+    requestContext(req, response, () => {
+      const seen = { atEntry: currentTelemetryUserId() };
+      isAuthenticated(req, response, () => resolve({ ...seen, onNext: currentTelemetryUserId() }));
+      // 401 paths never call next(); resolve after the callback chain settles
+      setTimeout(() => resolve({ ...seen, onNext: undefined, afterAuth: currentTelemetryUserId() }), 20);
+    });
+  });
+
+  beforeEach(() => jest.clearAllMocks());
+
+  it("sets the telemetry user to the authenticated user id", async () => {
+    mockUserQuery(activeUser);
+    jwt.verify.mockImplementation((_token, _secret, callback) => callback(null, { _id: "64b7f0c2a1b2c3d4e5f60718" }));
+
+    const seen = await runInRequest({ headers: { authorization: "token" } }, res());
+
+    expect(seen.atEntry).toBeUndefined();
+    expect(seen.onNext).toBe("64b7f0c2a1b2c3d4e5f60718");
+  });
+
+  it("leaves the telemetry user unset when there is no token", async () => {
+    const seen = await runInRequest({ headers: {} }, res());
+    expect(seen.afterAuth).toBeUndefined();
+  });
+
+  it("leaves the telemetry user unset when the token is invalid", async () => {
+    jwt.verify.mockImplementation((_token, _secret, callback) => callback(new Error("jwt expired")));
+    const seen = await runInRequest({ headers: { authorization: "bad" } }, res());
+    expect(seen.afterAuth).toBeUndefined();
+  });
+
+  it("still attributes the request to the verified user when the account is rejected", async () => {
+    mockUserQuery({ ...activeUser, isDeleted: true });
+    jwt.verify.mockImplementation((_token, _secret, callback) => callback(null, { _id: "64b7f0c2a1b2c3d4e5f60718" }));
+    const response = res();
+
+    const seen = await runInRequest({ headers: { authorization: "token" } }, response);
+
+    expect(response.status).toHaveBeenCalledWith(401);
+    expect(seen.afterAuth).toBe("64b7f0c2a1b2c3d4e5f60718");
+  });
+
+  it("does not throw when used without the request context middleware", async () => {
+    mockUserQuery(activeUser);
+    jwt.verify.mockImplementation((_token, _secret, callback) => callback(null, { _id: "user-1" }));
+    const next = jest.fn();
+    isAuthenticated({ headers: { authorization: "token" } }, res(), next);
+    await new Promise(setImmediate);
     expect(next).toHaveBeenCalled();
   });
 });
