@@ -157,15 +157,15 @@ def test_generate_returns_202_then_posts_statuses_under_the_instance_id(conn):
     assert data["run"]["output"]["_id"] == data["instance_id"]
 
 
-def test_a_lost_completed_status_ends_the_run_failed_with_the_reason(conn):
+def test_a_lost_completed_status_keeps_the_run_completed_with_the_plan(conn):
     async def broken(status):
         raise ConnectionError("receiver down")
 
     conn.post_status = broken
     status, data = call("POST", PLANS, payload([section("a")]), wait=True)
     assert status == 202
-    assert data["run"]["runtimeStatus"] == "Failed"
-    assert "backend was not told" in data["run"]["output"]
+    assert data["run"]["runtimeStatus"] == "Completed"
+    assert data["run"]["output"]["_id"] == data["instance_id"]
 
 
 def test_generate_also_accepts_the_trailing_slash(conn):

@@ -116,7 +116,8 @@ async def generate(request: web.Request) -> web.Response:
                 inp.model_copy(update={"lp_id": instance_id}),
                 request.app[GRAPH].conn.post_status,
             )
-        ok = result.status == steps.PlanStatus.COMPLETED
+        # A plan with a lost COMPLETED post stays Completed so the backend can replay it
+        ok = result.plan is not None
         return ok, result.plan if ok else result.error
 
     launch(request.app, instance_id, job())
