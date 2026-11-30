@@ -43,28 +43,26 @@ class TeacherLessonPlanManager extends BaseManager {
 	}
 
 	async _resolveIndexPath(teacherId, recordId, isLesson) {
-		const teacherLessonPlan = isLesson
-			? await this.dao.getByTeacherAndLesson(teacherId, recordId)
-			: await this.dao.getByTeacherAndResource(teacherId, recordId);
-		if (!teacherLessonPlan) {
-			throw new AppError("This plan could not be found. Reload the page and retry.", 404);
-		}
+		try {
+			const teacherLessonPlan = isLesson
+				? await this.dao.getByTeacherAndLesson(teacherId, recordId)
+				: await this.dao.getByTeacherAndResource(teacherId, recordId);
+			if (!teacherLessonPlan) return null;
 
-		const record = teacherLessonPlan.lessonId
-			? await this.masterLessonDao.getById(teacherLessonPlan.lessonId)
-			: await this.masterResourceDao.getById(teacherLessonPlan.resourceId);
-		if (!record) {
-			throw new AppError("The lesson or resource of this plan could not be found. Reload the page and retry.", 404);
+			const chapterId = teacherLessonPlan.lessonId
+				? (await this.masterLessonDao.getById(teacherLessonPlan.lessonId))?.chapterId
+				: (await this.masterResourceDao.getById(teacherLessonPlan.resourceId))?.chapterId;
+			if (!chapterId) return null;
+
+			const chapter = await this.chapterDao.getById(chapterId);
+			if (!chapter) return null;
+
+			const subject = await this.subjectDao.getById(chapter.subjectId);
+			return this._indexPath(chapter, subject);
+		} catch (error) {
+			logger.error('Error resolving index path for AI edit', { message: error.message, stack: error.stack });
+			return null;
 		}
-		const chapter = await this.chapterDao.getById(record.chapterId);
-		if (!chapter) {
-			throw new AppError(`Chapter with ID ${record.chapterId} not found`, 404);
-		}
-		const subject = await this.subjectDao.getById(chapter.subjectId);
-		if (!subject) {
-			throw new AppError(`Subject with ID ${chapter.subjectId} not found`, 404);
-		}
-		return this._indexPath(chapter, subject);
 	}
 
 	async getByTeacherAndPagination(
