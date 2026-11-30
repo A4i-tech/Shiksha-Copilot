@@ -7043,4 +7043,4 @@ azure = ["azure-ai-translation-text"]
 [metadata]
 lock-version = "2.1"
 python-versions = "~3.11"
-content-hash = "33030ec320e28efbadb80a19b12e82af38d3988b618e9276091e60fb75720721"
+content-hash = "4aa1a798dd53b6d1aa6c75ebd3cf38408638b1eab97927c5e19c1dad67c7c5bd"

@@ -13,7 +13,7 @@ from typing import Any, Iterator, Optional
 
 from opentelemetry import trace
 from opentelemetry.context import Context
-from opentelemetry.sdk.trace import ReadableSpan, Span, SpanProcessor
+from opentelemetry.sdk.trace import Span, SpanProcessor
 from opentelemetry.trace import Status, StatusCode
 
 USER_ATTRIBUTE = "enduser.id"
@@ -22,12 +22,17 @@ _MAX_USER_ID_LENGTH = 64
 
 
 def bind_user(user_id: object) -> None:
-    """Tag the current span (normally the request span) with the calling user's id."""
+    """Tag the current span (normally the request span) with the calling user's id.
+
+    The id comes from the caller (header or request body) and is not verified, so treat it as a lookup
+    key for debugging, not as proof of identity. It is stripped of control characters and capped.
+    """
     if not user_id:
         return
+    clean = "".join(ch for ch in str(user_id) if ch.isprintable())[:_MAX_USER_ID_LENGTH]
     span = trace.get_current_span()
-    if span.is_recording():
-        span.set_attribute(USER_ATTRIBUTE, str(user_id)[:_MAX_USER_ID_LENGTH])
+    if clean and span.is_recording():
+        span.set_attribute(USER_ATTRIBUTE, clean)
 
 
 @contextmanager
@@ -81,15 +86,6 @@ class UserSpanProcessor(SpanProcessor):
         if parent_attributes and (user_id := parent_attributes.get(USER_ATTRIBUTE)):
             span.set_attribute(USER_ATTRIBUTE, user_id)
 
-    def on_end(self, span: ReadableSpan) -> None:
-        pass
-
-    def shutdown(self) -> None:
-        pass
-
-    def force_flush(self, timeout_millis: int = 30_000) -> bool:
-        return True
-
 
 class EnvironmentSpanProcessor(SpanProcessor):
     """Stamps ``deployment.environment`` on every span.
@@ -103,15 +99,6 @@ class EnvironmentSpanProcessor(SpanProcessor):
 
     def on_start(self, span: Span, parent_context: Optional[Context] = None) -> None:
         span.set_attribute("deployment.environment", self._environment)
-
-    def on_end(self, span: ReadableSpan) -> None:
-        pass
-
-    def shutdown(self) -> None:
-        pass
-
-    def force_flush(self, timeout_millis: int = 30_000) -> bool:
-        return True
 
 
 class UserIdHeaderMiddleware:

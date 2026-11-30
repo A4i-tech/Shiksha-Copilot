@@ -66,10 +66,43 @@ def test_configures_once_with_service_identity():
     assert "service.namespace" not in attrs  # would be prefixed onto cloud_RoleName
 
 
-def test_failure_never_raises():
-    with patch("azure.monitor.opentelemetry.configure_azure_monitor", side_effect=RuntimeError("bad connection string")), \
-         patch.object(setup, "_setup_tracing"):
+def test_tracing_failure_never_raises_and_can_be_retried():
+    with patch.object(setup, "_setup_tracing", side_effect=RuntimeError("bad connection string")):
         assert setup.configure_telemetry(_settings()) is False
+    assert setup._configured is False
+
+
+def test_failure_after_tracing_is_installed_keeps_telemetry_on():
+    """The provider cannot be replaced once installed, so a later failure must not report "off"."""
+    with patch("azure.monitor.opentelemetry.configure_azure_monitor", side_effect=RuntimeError("distro failed")), \
+         patch.object(setup, "_setup_tracing"):
+        assert setup.configure_telemetry(_settings()) is True
+    assert setup._configured is True
+
+
+def test_real_tracing_setup_scrubs_before_the_azure_exporter(monkeypatch):
+    """This is the PII boundary: the Azure exporter must sit behind the scrubbing exporter."""
+    from opentelemetry.sdk.resources import Resource
+    from app.observability.scrub import ScrubbingSpanExporter
+
+    captured = {}
+    monkeypatch.setattr(setup.trace, "set_tracer_provider", lambda provider: captured.setdefault("provider", provider))
+    setup._setup_tracing(_settings(), Resource.create({}))
+
+    processors = captured["provider"]._active_span_processor._span_processors
+    assert [type(p).__name__ for p in processors][:2] == ["EnvironmentSpanProcessor", "UserSpanProcessor"]
+    batch = next(p for p in processors if type(p).__name__ == "BatchSpanProcessor")
+    exporter = getattr(batch, "span_exporter", None) or batch._batch_processor._exporter
+    assert isinstance(exporter, ScrubbingSpanExporter)
+    assert type(exporter._delegate).__name__ == "AzureMonitorTraceExporter"
+    captured["provider"].shutdown()
+
+
+def test_warns_when_environment_falls_back_to_local(caplog):
+    with patch("azure.monitor.opentelemetry.configure_azure_monitor"), patch.object(setup, "_setup_tracing"), \
+         patch.object(setup, "_instrument_extra_libraries"), caplog.at_level(logging.WARNING, logger=setup.logger.name):
+        setup.configure_telemetry(_settings(app_env="local"))
+    assert "environment=local" in caplog.text
 
 
 class TestAppLogFilter:
@@ -84,7 +117,7 @@ class TestAppLogFilter:
     def test_keeps_normal_records(self):
         assert setup._AppLogFilter().filter(self._record("boom")) is True
 
-    def test_truncates_huge_messages(self):
+    def test_does_not_modify_the_shared_record(self):
         record = self._record("z" * 10_000)
         assert setup._AppLogFilter().filter(record) is True
-        assert len(record.getMessage()) < 4_100 and "truncated" in record.getMessage()
+        assert record.getMessage() == "z" * 10_000  # stdout handlers see the same record

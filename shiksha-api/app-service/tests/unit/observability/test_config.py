@@ -39,5 +39,5 @@ def test_app_env_wins_over_langfuse_environment(monkeypatch):
 
 def test_sampling_ratio_is_bounded(monkeypatch):
     monkeypatch.setenv("TELEMETRY_SAMPLING_RATIO", "1.5")
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValidationError, match="telemetry_sampling_ratio"):
         Settings(_env_file=None)

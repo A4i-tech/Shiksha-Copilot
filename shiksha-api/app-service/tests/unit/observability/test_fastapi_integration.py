@@ -4,7 +4,7 @@ import logging
 
 import pytest
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
 from opentelemetry.sdk.trace import TracerProvider
@@ -13,6 +13,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from opentelemetry.trace import StatusCode
 
 from app.config import Settings
+from app.main import global_exception_handler
 from app.observability import UserIdHeaderMiddleware, bind_user, mark_current_span_failed
 from app.observability.context import USER_ATTRIBUTE, UserSpanProcessor
 
@@ -26,20 +27,20 @@ def harness():
 
     app = FastAPI()
     app.add_middleware(UserIdHeaderMiddleware)
-    log = logging.getLogger("app.test")
 
     @app.get("/health")
     async def health():
         return {"status": "healthy"}
 
+    @app.get("/ping")
+    async def ping():
+        return {"status": "pong"}
+
     @app.get("/boom")
     async def boom():
         raise RuntimeError("unhandled")
 
-    @app.exception_handler(Exception)
-    async def handler(request, exc):  # mirrors app.main.global_exception_handler
-        log.error("Unhandled exception", exc_info=exc, extra={"telemetry_handled": True})
-        return JSONResponse(status_code=500, content={"detail": "Internal server error"})
+    app.add_exception_handler(Exception, global_exception_handler)  # the real handler, not a copy
 
     @app.post("/caught")
     async def caught(body: dict):
@@ -75,12 +76,18 @@ def _server_spans(memory):
 
 def test_health_endpoint_produces_no_telemetry(harness):
     client, memory = harness
+    assert client.get("/ping").status_code == 200
+    assert _server_spans(memory), "instrumentation is not active, so the exclusion check below proves nothing"
+    memory.clear()
     assert client.get("/health").status_code == 200
     assert memory.get_finished_spans() == ()
 
 
 def test_root_path_produces_no_telemetry(harness):
     client, memory = harness
+    client.get("/ping")
+    assert _server_spans(memory), "instrumentation is not active, so the exclusion check below proves nothing"
+    memory.clear()
     client.get("/")
     assert memory.get_finished_spans() == ()
 
@@ -97,9 +104,9 @@ def test_unhandled_exception_is_recorded_exactly_once_on_request_span(harness):
 
 def test_handler_log_is_flagged_so_it_is_not_double_reported(harness, caplog):
     client, _ = harness
-    with caplog.at_level(logging.ERROR, logger="app.test"):
+    with caplog.at_level(logging.ERROR, logger="app.main"):
         client.get("/boom")
-    assert [r.telemetry_handled for r in caplog.records] == [True]
+    assert [r.telemetry_handled for r in caplog.records] == [True]  # fails if main.py drops the flag
 
 
 def test_caught_and_reraised_http_500_fails_request_but_has_no_span_exception(harness):

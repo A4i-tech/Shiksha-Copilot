@@ -61,13 +61,11 @@ class LoggerFactory:
         for handler in cls._root_logger.handlers[:]:
             cls._root_logger.removeHandler(handler)
 
-        if cls._running_under_functions_host():
-            # The worker's root handler relays records to the Functions host, which reports them to
-            # Application Insights with their real severity, category and traceback. Printing to stdout
-            # as well would only add a second, severity-less copy (everything on stdout is "Information").
+        if cls._running_under_functions_host() and logging.getLogger().handlers:
+            # Relay to the Functions host through the worker's root handler (real severity and traceback).
             cls._root_logger.propagate = True
         else:
-            # Standalone use (tests, scripts): log to the console.
+            # Standalone use (tests, scripts) or no host handler to relay to: log to the console.
             console_handler = logging.StreamHandler(sys.stdout)
             console_handler.setLevel(log_level)
             console_handler.setFormatter(ShikshaFormatter())

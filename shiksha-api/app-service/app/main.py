@@ -7,7 +7,7 @@ from app.config import settings
 from app.observability import UserIdHeaderMiddleware, configure_telemetry, flush_telemetry
 
 # Telemetry must be configured before `FastAPI` is imported (the FastAPI instrumentation patches the
-# class) and before Langfuse initialises (it attaches to the global tracer provider if one exists).
+# class) and before Langfuse starts (it attaches to the global tracer provider if one exists).
 configure_telemetry(settings)
 
 from fastapi import FastAPI  # noqa: E402
@@ -39,11 +39,14 @@ async def lifespan(app: FastAPI):
     prev = signal.signal(signal.SIGINT, sigint_handler)
 
     assert isinstance(app.state.MCP_APP, StarletteWithLifespan)
-    async with app.state.MCP_APP.lifespan(app):
-        yield
-
-    get_client().flush()
-    flush_telemetry()
+    try:
+        async with app.state.MCP_APP.lifespan(app):
+            yield
+    finally:
+        try:
+            get_client().flush()
+        finally:
+            flush_telemetry()
 
 app = FastAPI(
     title=settings.app_name,

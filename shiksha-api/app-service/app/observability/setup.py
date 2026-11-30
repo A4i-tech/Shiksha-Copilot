@@ -15,6 +15,8 @@ import os
 from typing import Any
 
 from opentelemetry import trace
+from opentelemetry._logs import get_logger_provider
+from opentelemetry.sdk._logs import LoggingHandler
 from opentelemetry.sdk.resources import (
     DEPLOYMENT_ENVIRONMENT,
     SERVICE_NAME,
@@ -31,7 +33,6 @@ from app.observability.scrub import RedactingLogRecordProcessor, ScrubbingSpanEx
 logger = logging.getLogger(__name__)
 
 APP_LOGGER_NAME = "app"
-_MAX_LOG_MESSAGE_LENGTH = 4_000
 # Hosts that the Azure distro itself calls (remote config, VM metadata probe); never worth telemetry.
 _DISTRO_INTERNAL_HOSTS = "settings.sdk.monitor.azure.com,169.254.169.254"
 
@@ -43,13 +44,7 @@ class _AppLogFilter(logging.Filter):
 
     def filter(self, record: logging.LogRecord) -> bool:
         # Exceptions the request span already carries must not be reported a second time via the log.
-        if getattr(record, "telemetry_handled", False):
-            return False
-        message = record.getMessage()
-        if len(message) > _MAX_LOG_MESSAGE_LENGTH:
-            record.msg = f"{message[:_MAX_LOG_MESSAGE_LENGTH]}...[truncated {len(message) - _MAX_LOG_MESSAGE_LENGTH} chars]"
-            record.args = None
-        return True
+        return not getattr(record, "telemetry_handled", False)
 
 
 def _build_resource(settings: Any) -> Resource:
@@ -77,13 +72,11 @@ def _setup_tracing(settings: Any, resource: Resource) -> None:
     provider.add_span_processor(BatchSpanProcessor(ScrubbingSpanExporter(exporter, settings.telemetry_max_attribute_length)))
     trace.set_tracer_provider(provider)
 
-    try:  # Azure SDK calls (blob storage) become dependency spans
-        from azure.core.settings import settings as azure_core_settings
-        from azure.core.tracing.ext.opentelemetry_span import OpenTelemetrySpan
+    # Azure SDK calls (blob storage) become dependency spans
+    from azure.core.settings import settings as azure_core_settings
+    from azure.core.tracing.ext.opentelemetry_span import OpenTelemetrySpan
 
-        azure_core_settings.tracing_implementation = OpenTelemetrySpan
-    except ImportError:
-        logger.warning("azure-core OpenTelemetry tracing unavailable; blob calls will not be traced", exc_info=True)
+    azure_core_settings.tracing_implementation = OpenTelemetrySpan
 
 
 def _configure_distro_without_tracing(settings: Any, resource: Resource) -> None:
@@ -112,12 +105,19 @@ def _configure_distro_without_tracing(settings: Any, resource: Resource) -> None
 
 
 def _instrument_extra_libraries() -> None:
-    """Libraries the Azure distro does not instrument itself (httpx, requests, urllib3 it does)."""
+    """Libraries the Azure distro does not instrument itself (it already covers httpx, requests and urllib3)."""
     from opentelemetry.instrumentation.aiohttp_client import AioHttpClientInstrumentor
     from opentelemetry.instrumentation.pymongo import PymongoInstrumentor
 
     AioHttpClientInstrumentor().instrument()
     PymongoInstrumentor().instrument()
+
+
+def _set_default_env(name: str, value: str) -> None:
+    """Set an env var the OpenTelemetry instrumentors read; an existing value (platform-set) wins."""
+    existing = os.environ.setdefault(name, value)
+    if existing != value:
+        logger.info("%s is already set to %r; ignoring the configured value %r", name, existing, value)
 
 
 def configure_telemetry(settings: Any) -> bool:
@@ -133,31 +133,42 @@ def configure_telemetry(settings: Any) -> bool:
         return False
 
     try:
-        os.environ.setdefault("OTEL_PYTHON_FASTAPI_EXCLUDED_URLS", settings.telemetry_excluded_urls)
+        _set_default_env("OTEL_PYTHON_FASTAPI_EXCLUDED_URLS", settings.telemetry_excluded_urls)
         # The distro's own calls (remote config, VM metadata probe) must not show up as dependencies.
-        os.environ.setdefault("OTEL_PYTHON_REQUESTS_EXCLUDED_URLS", _DISTRO_INTERNAL_HOSTS)
-        os.environ.setdefault("OTEL_PYTHON_URLLIB3_EXCLUDED_URLS", _DISTRO_INTERNAL_HOSTS)
+        _set_default_env("OTEL_PYTHON_REQUESTS_EXCLUDED_URLS", _DISTRO_INTERNAL_HOSTS)
+        _set_default_env("OTEL_PYTHON_URLLIB3_EXCLUDED_URLS", _DISTRO_INTERNAL_HOSTS)
         resource = _build_resource(settings)
         _setup_tracing(settings, resource)
+    except Exception:
+        logger.exception("Failed to configure Application Insights; continuing without it")
+        return False
+
+    # The tracer provider is installed and cannot be replaced, so telemetry counts as configured from
+    # here on, even if the log, metric or library setup below fails.
+    _configured = True
+    try:
         _configure_distro_without_tracing(settings, resource)
         for handler in logging.getLogger(APP_LOGGER_NAME).handlers:
-            if type(handler).__name__ == "LoggingHandler":
+            if isinstance(handler, LoggingHandler):
                 handler.addFilter(_AppLogFilter())
         # Without an explicit level the app logger inherits the root's WARNING, so INFO context
         # ("Processing ... for user ...") never reached App Insights.
         logging.getLogger(APP_LOGGER_NAME).setLevel(settings.log_level.upper())
         _instrument_extra_libraries()
     except Exception:
-        logger.exception("Failed to configure Application Insights; continuing without it")
-        return False
+        logger.exception("Application Insights tracing is on, but log, metric or library telemetry failed to start")
 
-    _configured = True
+    if settings.app_env == "local":
+        logger.warning("Telemetry is tagged environment=local; set APP_ENV or LANGFUSE_TRACING_ENVIRONMENT for real deployments")
     logger.info("Application Insights telemetry enabled (role=%s, env=%s)", settings.otel_service_name, settings.app_env)
     return True
 
 
 def flush_telemetry(timeout_millis: int = 5_000) -> None:
-    """Flush buffered spans on shutdown so the last requests are not lost."""
+    """Flush buffered spans and logs on shutdown so the last requests are not lost."""
     provider = trace.get_tracer_provider()
     if isinstance(provider, TracerProvider):
         provider.force_flush(timeout_millis)
+    log_provider = get_logger_provider()
+    if hasattr(log_provider, "force_flush"):
+        log_provider.force_flush(timeout_millis)
