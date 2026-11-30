@@ -1,5 +1,5 @@
-// Platform-neutral identity contract for the agentic journey. SEEDS exposes the same two routes,
-// so a client can log in to, and resolve a token from, either backend identically.
+// Identity contract for the agentic journey: a client logs in with an identifier and secret and
+// resolves a token with /journey/me. The token is read from the Authorization header only.
 //
 //   POST /journey/login   { identifier, secret }  ->  { success, data: { token, user, permissions } }
 //   GET  /journey/me      Authorization: Bearer   ->  { success, data: { user, permissions } }
