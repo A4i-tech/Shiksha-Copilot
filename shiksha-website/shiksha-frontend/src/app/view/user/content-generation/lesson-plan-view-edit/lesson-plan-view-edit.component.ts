@@ -632,7 +632,7 @@ export class LessonPlanViewEditComponent implements OnInit {
           }
 
           this.idleService.stopWatching('lp-generation');
-          if (isCompleted) this.umamiService.track('artifact-created', { type: 'lesson-plan' });
+          if (isCompleted) this.umamiService.track('lesson-plan-created');
           this.isSaved = true;
           this.utilityService.showSuccess(lessonPlanMessage);
           this.utilityService.showSuccess(feedbackMessage);
@@ -693,7 +693,7 @@ export class LessonPlanViewEditComponent implements OnInit {
             this.idleService.draftId = resourceId;
           }
           this.idleService.stopWatching('lr-generation');
-          if (isCompleted) this.umamiService.track('artifact-created', { type: 'resource-plan' });
+          if (isCompleted) this.umamiService.track('lesson-resource-created');
           this.isSaved = true;
           this.utilityService.showSuccess(ResPlanMessage);
           this.utilityService.showSuccess(feedbackMessage);
