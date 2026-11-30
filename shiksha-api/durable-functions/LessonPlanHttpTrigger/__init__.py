@@ -33,7 +33,7 @@ async def main(
         An HTTP response with:
         - For regular mode: orchestration instance ID and status query URI (202 Accepted)
         - For checklist mode: the complete generated result (200 OK) or timeout response
-        - For errors: appropriate error message (400 Bad Request)
+        - For errors: an error message (400 Bad Request for an invalid request, 500 for a server fault)
     """
     logger.info(
         "Python HTTP trigger function processed a request to generate a lesson plan."
@@ -87,12 +87,19 @@ async def main(
                 mimetype="application/json",
             )
 
+    except ValueError as e:  # invalid JSON or a payload that fails validation (pydantic's error is a ValueError)
+        logger.warning(f"Invalid lesson plan request: {str(e)}", exc_info=True)
+        return func.HttpResponse(
+            body=json.dumps({"error": str(e)}),
+            mimetype="application/json",
+            status_code=400,
+        )
     except Exception as e:
         logger.error(f"Error starting lesson plan generation: {str(e)}", exc_info=True)
         return func.HttpResponse(
             body=json.dumps({"error": str(e)}),
             mimetype="application/json",
-            status_code=400,
+            status_code=500,
         )
 
 

@@ -51,6 +51,12 @@ class TestBindUser:
                 pass
         assert all(USER_ATTRIBUTE not in s.attributes for s in memory.get_finished_spans())
 
+    def test_control_characters_are_stripped(self, tracer_and_spans):
+        tracer, memory = tracer_and_spans
+        with tracer.start_as_current_span("request"):
+            bind_user("abc\r\ndef\x00")
+        assert memory.get_finished_spans()[0].attributes[USER_ATTRIBUTE] == "abcdef"
+
     def test_user_id_is_capped(self, tracer_and_spans):
         tracer, memory = tracer_and_spans
         with tracer.start_as_current_span("request"):
@@ -97,7 +103,9 @@ class TestSpanHelper:
             with pytest.raises(type(exc)):
                 with span("presentation.job", expected=(JobCancelled,)):
                     raise exc
-        for finished in memory.get_finished_spans():
+        spans = memory.get_finished_spans()
+        assert len(spans) == 2
+        for finished in spans:
             assert finished.status.status_code != StatusCode.ERROR
             assert not [e for e in finished.events if e.name == "exception"]
             assert finished.attributes["shiksha.interrupted"] in ("JobCancelled", "CancelledError")

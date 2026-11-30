@@ -61,12 +61,12 @@ class Settings(BaseSettings):
 
     # Telemetry (Azure Application Insights via OpenTelemetry).
     # Unset connection string = telemetry disabled (local dev, tests).
-    applicationinsights_connection_string: Optional[str] = Field(default=None, alias="APPLICATIONINSIGHTS_CONNECTION_STRING")
+    applicationinsights_connection_string: Optional[str] = None
     # Reuses LANGFUSE_TRACING_ENVIRONMENT so prod/staging need no extra setting.
     app_env: str = Field(default="local", validation_alias=AliasChoices("APP_ENV", "LANGFUSE_TRACING_ENVIRONMENT"))
     otel_service_name: str = "shiksha-api"  # shows up as cloud_RoleName in App Insights
     telemetry_sampling_ratio: float = Field(default=1.0, ge=0.0, le=1.0)
-    # Hard cap on any string span attribute sent to App Insights (defence in depth against prompt/PII leakage).
+    # Hard cap on any string span attribute sent to App Insights (extra protection against prompt and PII leakage).
     telemetry_max_attribute_length: PositiveInt = 256
     # Comma-separated regexes of request paths that produce no request/dependency telemetry.
     # Matched against the full URL, so the root path is "scheme://host/".
@@ -126,7 +126,8 @@ class Settings(BaseSettings):
 load_dotenv()
 settings = Settings()
 
-if settings.debug:
+if settings.debug and not settings.applicationinsights_connection_string:
+    # logfire installs its own tracer provider, which would block the App Insights one.
     import logfire
     logfire.configure()
     logfire.instrument_pydantic_ai()
