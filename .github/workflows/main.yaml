@@ -31,6 +31,11 @@ jobs:
       publish_staging: ${{ github.event_name == 'push' && github.ref_name == 'a4i/staging' }}
       publish_latest: ${{ github.event_name == 'push' && github.ref_name == 'a4i/main' }}
 
+  ci-workflow:
+    uses: ./.github/workflows/ci-workflow.yaml
+    with:
+      publish_latest: ${{ github.event_name == 'push' && github.ref_name == 'a4i/main' }}
+
   shiksha-coverage-summary:
     needs: [ci-api, ci-backend]
     if: always()
@@ -321,7 +326,7 @@ jobs:
   notify:
     runs-on: ubuntu-latest
     if: ${{ always() && github.event_name == 'push' && (github.ref_name == 'a4i/main' || github.ref_name == 'a4i/staging') }}
-    needs: [ci-frontend, ci-api, ci-backend, health-check, cd-api-prod, cd-backend-prod, cd-frontend-prod, regression-tests, performance-tests, integration-backend]
+    needs: [ci-frontend, ci-api, ci-backend, ci-workflow, health-check, cd-api-prod, cd-backend-prod, cd-frontend-prod, regression-tests, performance-tests, integration-backend]
     timeout-minutes: 10
     steps:
       - name: Checkout
