@@ -183,3 +183,6 @@ steps:
                 - $ref: "#/properties/output/$defs/McqRecord"
                 - $ref: "#/properties/output/$defs/MatchRecord"
         required: [questions]
+      assertions:
+        - expr: 'def n: ascii_downcase | gsub("[^\\p{L}\\p{N}]+"; " ") | gsub("^ +| +$"; ""); all(.questions[] | select(.keyAnswer != null); (.keyAnswer.content | gsub("^ *(option )?[a-zA-Z][).] *"; "") | n) as $k | ($k != "") and ($item.text | n | contains($k)))'
+          feedback: "Every keyAnswer must be copied from the Homework text of this lesson. Set keyAnswer to null when the text does not state the answer. Do not solve or guess."
