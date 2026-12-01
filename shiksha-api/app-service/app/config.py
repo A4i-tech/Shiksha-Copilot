@@ -19,11 +19,29 @@ def parse_origins(raw: str) -> list[str]:
             continue
         parsed = urlsplit(origin)
         normalized = f"{parsed.scheme}://{parsed.netloc}"
-        if parsed.scheme not in ("http", "https") or not parsed.netloc or origin != normalized.lower() or "@" in parsed.netloc or parsed.netloc.endswith(":"):
+        reason = None
+        if parsed.scheme not in ("http", "https"):
+            reason = "scheme"
+        elif not parsed.netloc:
+            reason = "host"
+        elif origin != normalized.lower():
+            reason = "lowercase, path, query, or trailing slash"
+        elif "@" in parsed.netloc:
+            reason = "userinfo"
+        elif parsed.netloc.endswith(":"):
+            reason = "empty port"
+        else:
+            try:
+                parsed.port
+            except ValueError:
+                reason = "port"
+        if reason is not None:
             raise ValueError(
-                f"invalid ALLOWED_ORIGINS entry {origin!r}: use lowercase http(s)://host[:port] with no path, query, or trailing slash. Fix ALLOWED_ORIGINS and restart."
+                f"invalid ALLOWED_ORIGINS entry {origin!r} ({reason}): use lowercase http(s)://host[:port] with no path, query, trailing slash, userinfo, or invalid port. Fix ALLOWED_ORIGINS and restart."
             )
         origins.append(origin)
+    if not origins:
+        raise ValueError("ALLOWED_ORIGINS resolved to an empty list; set at least one origin")
     return origins
 
 
@@ -36,7 +54,7 @@ class Settings(BaseSettings):
     debug: bool = False
     host: str = "0.0.0.0"
     port: int = 8000
-    allowed_origins: str = "http://localhost:4200"
+    allowed_origins: str = Field(min_length=1)
 
     # Logging Configuration
     log_level: str = "INFO"

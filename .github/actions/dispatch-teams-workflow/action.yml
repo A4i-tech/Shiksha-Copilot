@@ -20,7 +20,7 @@ runs:
   steps:
     - shell: bash
       env:
-        SERVICES_RAW: ${{ inputs.services }}
+        SERVICES_INPUT: ${{ inputs.services }}
         HEADING_COLOR_INPUT: ${{ inputs['heading-color'] }}
         WORKFLOW_URL_INPUT: ${{ inputs['workflow-url'] }}
         REPO_NAME: ${{ github.event.repository.name }}
@@ -33,12 +33,10 @@ runs:
       run: |
         set -euo pipefail
 
-        SERVICES_INPUT="${SERVICES_RAW:-[]}"
-
         # 1. Transform input JSON into Adaptive Card Column objects
         # 2. Group them into chunks of 3 (for the 3 columns constraint)
         # 3. Map groups into ColumnSet objects (rows)
-        BODY_ITEMS="$(echo "$SERVICES_INPUT" | jq -c '
+        BODY_ITEMS="$(echo "${SERVICES_INPUT:-[]}" | jq -c '
           map({
             type: "Column",
             width: "stretch",

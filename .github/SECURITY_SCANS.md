@@ -32,7 +32,7 @@ For CodeQL: dismiss the alert in the Security tab with a reason, or add the path
 ## Where results show up
 
 - **This PR's own result**: PR **Checks**, pass/fail on the `semgrep` job.
-- **Pre-existing backlog, repo-wide**: a count-by-rule table in the run's **Checks** summary (advisory, never gates), plus a downloadable `semgrep-full-report` artifact (`semgrep-full.json`). Same thing SEEDS's gate already does.
+- **Pre-existing backlog, repo-wide**: a count-by-rule table in the run's **Checks** summary (advisory, never gates), plus a downloadable `semgrep-full-report` artifact (`semgrep-full.json`).
 - **SARIF**: Security > Code scanning, same as CodeQL.
 
 ## Backlog, enforcement status, and roadmap

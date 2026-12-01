@@ -1,3 +1,5 @@
+import re
+
 import pytest
 from fastapi.testclient import TestClient
 from app.main import app
@@ -42,35 +44,55 @@ class TestMCPConfiguration:
 class TestAppConfiguration:
     """Tests for FastAPI app configuration."""
 
-    def test_app_has_cors_middleware(self):
-        """Test that CORS middleware is configured."""
-        from app.main import app
+    def test_app_has_cors_middleware_allows_configured_origin_only(self):
+        """Allowed origin gets the CORS header back, a foreign one does not."""
+        response = client.options(
+            "/health",
+            headers={
+                "Origin": "http://localhost:4200",
+                "Access-Control-Request-Method": "GET",
+            },
+        )
+        assert response.headers.get("access-control-allow-origin") == "http://localhost:4200"
 
-        # Check middleware is present
-        assert len(app.user_middleware) > 0
+        response = client.options(
+            "/health",
+            headers={
+                "Origin": "https://evil.example",
+                "Access-Control-Request-Method": "GET",
+            },
+        )
+        assert "access-control-allow-origin" not in response.headers
 
     def test_parse_origins_strips_spaces_and_drops_empties(self):
         assert parse_origins("https://a.com, https://b.com,") == [
             "https://a.com",
             "https://b.com",
         ]
-        assert parse_origins("") == []
 
-    def test_parse_origins_rejects_malformed_entry(self):
-        with pytest.raises(ValueError, match="not-a-url"):
-            parse_origins("not-a-url")
+    def test_parse_origins_rejects_empty(self):
+        with pytest.raises(ValueError, match="empty list"):
+            parse_origins("")
+        with pytest.raises(ValueError, match="empty list"):
+            parse_origins("   ")
 
-    def test_parse_origins_rejects_non_exact_origin(self):
-        with pytest.raises(ValueError, match="https://a.com/"):
-            parse_origins("https://a.com/")
-        with pytest.raises(ValueError, match=r"\*"):
-            parse_origins("*")
-        with pytest.raises(ValueError, match="https://A.com"):
-            parse_origins("https://A.com")
-        with pytest.raises(ValueError, match="https://u@a.com"):
-            parse_origins("https://u@a.com")
-        with pytest.raises(ValueError, match="https://a.com:"):
-            parse_origins("https://a.com:")
+    @pytest.mark.parametrize(
+        "entry",
+        [
+            "not-a-url",
+            "https://a.com/",
+            "https://a.com/app",
+            "https://a.com?x=1",
+            "*",
+            "https://A.com",
+            "https://u@a.com",
+            "https://a.com:",
+            "https://a.com:abc",
+        ],
+    )
+    def test_parse_origins_rejects_non_exact_origin(self, entry):
+        with pytest.raises(ValueError, match=re.escape(entry)):
+            parse_origins(entry)
 
     def test_app_includes_chat_router(self):
         """Test that chat router is included."""

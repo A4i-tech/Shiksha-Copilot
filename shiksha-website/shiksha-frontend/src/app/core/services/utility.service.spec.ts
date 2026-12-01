@@ -20,6 +20,18 @@ describe('UtilityService.trustUrl', () => {
     expect(service.trustUrl('/video.mp4')).toBe('');
   });
 
+  it('blanks a javascript: URL', () => {
+    expect(service.trustUrl('javascript:alert(1)')).toBe('');
+  });
+
+  it('blanks a javascript: URL regardless of case', () => {
+    expect(service.trustUrl('JaVaScRiPt:alert(1)')).toBe('');
+  });
+
+  it('blanks a data: URL', () => {
+    expect(service.trustUrl('data:text/html,x')).toBe('');
+  });
+
   it('trims whitespace before checking scheme', () => {
     expect(service.trustUrl('  https://example.com/video.mp4  ')).toBe('https://example.com/video.mp4');
   });

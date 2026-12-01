@@ -389,7 +389,6 @@ private extractVideoId(url: string): string {
   return matches ? matches[1] : '';
 }
 
- // accepts any https host (not just YouTube); non-https input (incl. http) is intentionally blanked, not passed through
  trustUrl(videoUrl: string): SafeResourceUrl {
   const videoId = this.extractVideoId(videoUrl);
   const trimmedUrl = videoUrl.trim();
