@@ -18,6 +18,7 @@ from llama_index.core.llms import MockLLM
 if not os.getenv("OPENAI_API_KEY"):
     os.environ["OPENAI_API_KEY"] = "sk-xxxx"
 
+os.environ.setdefault("ALLOWED_ORIGINS", "http://localhost:4200")
 os.environ["DEBUG"] = "false"
 os.environ.setdefault("TRANSLATION_MODEL", "mock-chat")
 
