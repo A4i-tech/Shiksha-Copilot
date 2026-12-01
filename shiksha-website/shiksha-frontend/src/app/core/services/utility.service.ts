@@ -391,10 +391,14 @@ private extractVideoId(url: string): string {
 
  trustUrl(videoUrl: string): SafeResourceUrl {
   const videoId = this.extractVideoId(videoUrl);
+  const trimmedUrl = videoUrl.trim();
   if(videoId){
     return this.domSanitizer.bypassSecurityTrustResourceUrl(`https://www.youtube.com/embed/${videoId}`);
+  }else if(/^https:\/\//i.test(trimmedUrl)){
+    return this.domSanitizer.bypassSecurityTrustResourceUrl(trimmedUrl);  // nosemgrep: typescript.angular.security.audit.angular-domsanitizer.angular-bypasssecuritytrust -- scheme restricted to https above, blocks javascript:/data: URIs
   }else{
-    return this.domSanitizer.bypassSecurityTrustResourceUrl(videoUrl);
+    console.warn('trustUrl: rejected non-https/non-YouTube URL', videoUrl);
+    return this.domSanitizer.bypassSecurityTrustResourceUrl('');
   }
 }
 
