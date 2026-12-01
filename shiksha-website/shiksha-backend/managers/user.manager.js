@@ -60,6 +60,9 @@ async function prepareAssignments(input, actor, current, teacher, permission) {
   return { assignments, school };
 }
 
+const BULK_LIMIT = 500;
+const BULK_LIMIT_MESSAGE = "Change at most 500 teachers at a time. Remove some teachers and try again.";
+const BULK_UNEXPECTED_MESSAGE = "The server could not change this user. Try this user again later.";
 const NOT_IN_SCOPE = "No user in your scope matches this entry. Check the phone number and try again.";
 
 async function canAccessUser(grants, permissions, user) {
@@ -134,7 +137,7 @@ class UserManager extends BaseManager {
   }
 
   async bulkChangeRole(pairs, actor) {
-    if (pairs.length > 500) throw new AppError("Change at most 500 teachers at a time. Remove some teachers and try again.", 400);
+    if (pairs.length > BULK_LIMIT) throw new AppError(BULK_LIMIT_MESSAGE, 400);
     const roleIds = [...new Set(pairs.map((pair) => pair.roleId))];
     if (await Role.countDocuments({ _id: { $in: roleIds }, scopeType: "SCHOOL", isDeleted: false }) !== roleIds.length) {
       throw new AppError("Pick a school-level role and try again.", 400);
@@ -156,7 +159,7 @@ class UserManager extends BaseManager {
       } catch (error) {
         const expected = error instanceof AppError;
         if (!expected) logger.error("Bulk role change failed for a user", { userId: String(userId), row, stack: error.stack });
-        failed.push({ row, userId, message: expected ? error.message : "The server could not change this user. Try this user again later." });
+        failed.push({ row, userId, message: expected ? error.message : BULK_UNEXPECTED_MESSAGE });
       }
     }
     const audit = await AuditLog.create({
@@ -167,6 +170,62 @@ class UserManager extends BaseManager {
       metadata: { processedRows: pairs.length, roleIds, affectedIds },
     });
     return { updated: affectedIds.length, failed, auditId: audit._id };
+  }
+
+  async bulkRun(userIds, eventType, actor, permission, apply) {
+    const ids = [...new Set(userIds.map((id) => String(id).toLowerCase()))];
+    if (ids.length > BULK_LIMIT) throw new AppError(BULK_LIMIT_MESSAGE, 400);
+    const grants = getRolePermissions(actor.roles);
+    const superuser = actor.roles.some((assignment) => !assignment.role.isDeleted && assignment.role.isSuperUser);
+    const affectedIds = [];
+    const failed = [];
+    for (const userId of ids) {
+      try {
+        if (userId === String(actor._id)) throw new AppError("You cannot change your own account. Ask another admin to do it.", 403);
+        const user = await this.dao.getById(userId);
+        if (!user || !superuser && !await canManageUser(grants, permission, user)) throw new AppError("No user in your scope matches this entry. Refresh the list and try again.", 404);
+        await apply(user);
+        affectedIds.push(user._id);
+      } catch (error) {
+        const expected = error instanceof AppError;
+        if (!expected) logger.error("Bulk user change failed for a user", { eventType, userId, stack: error.stack });
+        failed.push({ userId, message: expected ? error.message : BULK_UNEXPECTED_MESSAGE });
+      }
+    }
+    await AuditLog.create({
+      eventType,
+      status: affectedIds.length ? "success" : "failure",
+      userId: actor._id,
+      name: actor.identity.name,
+      metadata: { processedRows: ids.length, affectedIds },
+    });
+    return { updated: affectedIds.length, failed };
+  }
+
+  async bulkDelete(userIds, actor) {
+    return this.bulkRun(userIds, "Teachers Delete", actor, "user.delete", async (user) => {
+      if (user.isDeleted) throw new AppError("This user is already deleted. No change was made.", 400);
+      await this.dao.delete(user._id);
+    });
+  }
+
+  async bulkEdit(userIds, { schoolId, isActive }, actor) {
+    const targetSchool = schoolId?.toLowerCase();
+    return this.bulkRun(userIds, "Teachers Edit", actor, isActive === undefined ? "user.edit" : "user.delete", async (user) => {
+      const statusChange = isActive !== undefined && user.isDeleted === isActive;
+      if (isActive !== undefined && !statusChange && !targetSchool) throw new AppError(`This user is already ${isActive ? "active" : "inactive"}. No change was made.`, 400);
+      if (statusChange && isActive && user.profiles.teacher && (await this.schoolDao.getOne({ _id: targetSchool ?? schoolDependency(user.roles) })).isDeleted) {
+        throw new AppError("This teacher's school is deactivated. Activate the school first and try again.", 400);
+      }
+      if (targetSchool) {
+        if (!user.profiles.teacher || user.roles.length !== 1) throw new AppError("This user is not a teacher with one school role. Change the school on the user page instead.", 400);
+        const [assignment] = user.roles;
+        if (String(assignment.dep) === targetSchool) throw new AppError("This user is already at this school. No change was made.", 400);
+        const result = await this.update(user._id, { roles: [{ _id: String(assignment._id), roleId: String(assignment.role._id), dep: targetSchool }] }, actor);
+        if (!result.success) throw new AppError(result.message, 400);
+      }
+      if (statusChange) await this.dao.update(user._id, { isDeleted: !isActive });
+    });
   }
 
   async bulkChangeRoleImport(fileBuffer, actor) {

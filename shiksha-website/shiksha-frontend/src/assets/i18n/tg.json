@@ -1027,5 +1027,11 @@
   "Generate New Period Plan": "కొత్త పీరియడ్ ప్రణాళికను రూపొందించండి",
   "Generate New Question Paper": "కొత్త ప్రశ్నపత్రాన్ని రూపొందించండి",
   "Generate New Lesson Resource": "కొత్త పాఠ్య వనరును రూపొందించండి",
-  "Generate New Presentation": "కొత్త ప్రెజెంటేషన్‌ను రూపొందించండి"
+  "Generate New Presentation": "కొత్త ప్రెజెంటేషన్‌ను రూపొందించండి",
+  "Edit Selected": "ఎంచుకున్నవాటిని సవరించండి",
+  "Delete Selected": "ఎంచుకున్నవాటిని తొలగించండి",
+  "Delete the selected teachers? They lose access to the app.": "ఎంచుకున్న ఉపాధ్యాయులను తొలగించాలా? వారు యాప్ యాక్సెస్ కోల్పోతారు.",
+  "New school": "కొత్త పాఠశాల",
+  "New status": "కొత్త స్థితి",
+  "No change": "మార్పు లేదు"
 }
