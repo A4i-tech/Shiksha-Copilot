@@ -381,7 +381,7 @@ export class ContentListComponent implements OnInit, OnDestroy {
   }
 
   rowActionsLabel(record: any): string {
-    return `${this.translateService.instant('Actions for this')} ${this.config.singular.toLowerCase()} ${this.getColumnValue(record, this.config.columns[0].field)}`;
+    return this.translateService.instant('Actions for this {{singular}} {{name}}', { singular: this.config.singular.toLowerCase(), name: this.getColumnValue(record, this.config.columns[0].field) });
   }
 
   get canConfirm(): boolean {
@@ -417,16 +417,16 @@ export class ContentListComponent implements OnInit, OnDestroy {
     switch (action) {
       case 'restore':
         request = this.contentService.restore(segment, id);
-        successMessage = `${this.config.singular} ${this.translateService.instant('restored successfully')}`;
+        successMessage = this.translateService.instant('{{singular}} restored successfully', { singular: this.config.singular });
         break;
       case 'approve':
         request = this.contentService.approve(segment, id);
-        successMessage = `${this.config.singular} ${this.translateService.instant('approved successfully')}`;
+        successMessage = this.translateService.instant('{{singular}} approved successfully', { singular: this.config.singular });
         break;
       case 'sendToDraft':
         // under_review -> draft: both stay soft-deleted, only status moves.
         request = this.contentService.update(segment, id, { status: CONTENT_STATUS.DRAFT });
-        successMessage = `${this.config.singular} ${this.translateService.instant('sent back to draft')}`;
+        successMessage = this.translateService.instant('{{singular}} sent back to draft', { singular: this.config.singular });
         break;
       case 'assign':
         request = this.contentService.assign(id, this.selectedCuratorId);
@@ -460,7 +460,7 @@ export class ContentListComponent implements OnInit, OnDestroy {
   get uploadInstructions(): string[] {
     const label = this.config?.label?.toLowerCase() || 'records';
     return [
-      `${this.translateService.instant('The file is a JSON array of')} ${label} ${this.translateService.instant('(or an object with a rows array), or an Excel (.xlsx) file with one header row.')}`,
+      this.translateService.instant('The file is a JSON array of {{label}} (or an object with a rows array), or an Excel (.xlsx) file with one header row.', { label }),
       this.translateService.instant('The upload runs a check first. Nothing is saved until you press Save.'),
       this.translateService.instant('Every column that the check reports as missing must carry a value.'),
     ];
@@ -534,7 +534,7 @@ export class ContentListComponent implements OnInit, OnDestroy {
   private rejectUploadFile(): void {
     this.uploadRows = [];
     this.utilityService.showError(
-      `${this.translateService.instant('The file must hold a JSON array of')} ${this.config.label.toLowerCase()}, ${this.translateService.instant('an object with a rows array, or an Excel file with one header row.')}`
+      this.translateService.instant('The file must hold a JSON array of {{label}}, an object with a rows array, or an Excel file with one header row.', { label: this.config.label.toLowerCase() })
     );
   }
 
@@ -659,7 +659,7 @@ export class ContentListComponent implements OnInit, OnDestroy {
           this.umamiService.track('content-curated', { segment: this.config.segment, action: 'bulk-create' });
           this.utilityService.showSuccess(
             this.uploadMessage ||
-              `${this.translateService.instant('The')} ${this.config.label.toLowerCase()} ${this.translateService.instant('are saved.')}`
+              this.translateService.instant('The {{label}} are saved.', { label: this.config.label.toLowerCase() })
           );
           this.closeUpload();
           this.loadRecords();

@@ -277,7 +277,7 @@ export class ContentEditComponent implements OnInit, OnDestroy {
       isBackground: false,
       placeHolderTxt: field.placeholder
         ? this.translateService.instant(field.placeholder)
-        : `${this.translateService.instant('Pick')} ${this.translateService.instant(field.label).toLowerCase()}`,
+        : this.translateService.instant('Pick {{label}}', { label: this.translateService.instant(field.label).toLowerCase() }),
       labelTxt: this.translateService.instant(field.label),
       bindLabel: 'label',
       bindValue: 'value',
@@ -361,8 +361,8 @@ export class ContentEditComponent implements OnInit, OnDestroy {
         this.utilityService.showSuccess(
           res?.message ||
             (this.isCreate
-              ? `${this.config.singular} ${this.translateService.instant('added successfully')}`
-              : `${this.config.singular} ${this.translateService.instant('updated successfully')}`)
+              ? this.translateService.instant('{{singular}} added successfully', { singular: this.config.singular })
+              : this.translateService.instant('{{singular}} updated successfully', { singular: this.config.singular }))
         );
         this.leave();
       },

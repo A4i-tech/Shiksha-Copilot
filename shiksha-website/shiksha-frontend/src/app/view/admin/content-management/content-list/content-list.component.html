@@ -35,7 +35,7 @@
               id="content-search"
               type="text"
               class="appearance-none border border-content-50 rounded py-2 px-3 text-content leading-tight focus:outline-none bg-surface-muted h-full w-full"
-              [placeholder]="('Search' | translate) + ' ' + config.label.toLowerCase()"
+              [placeholder]="'Search {{label}}' | translate: { label: config.label.toLowerCase() }"
               [ngModel]="searchText"
               (ngModelChange)="onSearch($event)"
               name="search"
@@ -64,7 +64,7 @@
           >
             <div class="flex items-center justify-center gap-2">
               <img src="assets/icons/add.svg" alt="" />
-              <span class="text-nowrap">{{ 'Add' | translate }} {{ config.singular.toLowerCase() }}</span>
+              <span class="text-nowrap">{{ 'Add {{singular}}' | translate: { singular: config.singular.toLowerCase() } }}</span>
             </div>
           </a>
 
@@ -201,7 +201,7 @@
     </div>
 
     <p *ngIf="isUploading" class="py-2 text-sm text-content">
-      {{ 'The check of' | translate }} {{ uploadFileName }} {{ 'runs...' | translate }}
+      {{ 'The check of {{file}} runs...' | translate: { file: uploadFileName } }}
     </p>
 
     <p *ngIf="isLoading" class="py-4 text-content-60">{{ 'Loading records...' | translate }}</p>
@@ -215,7 +215,7 @@
           <label class="flex items-center gap-2 text-sm text-content-60">
             <input
               type="checkbox"
-              [attr.aria-label]="('Select this' | translate) + ' ' + config.singular.toLowerCase()"
+              [attr.aria-label]="'Select this {{singular}}' | translate: { singular: config.singular.toLowerCase() }"
               [checked]="selectedIds.has(record._id)"
               (change)="toggleSelect(record._id, $any($event.target).checked)"
             />
@@ -257,14 +257,14 @@
       <div class="hidden md:block w-full overflow-x-auto">
         <table class="table-auto min-w-[900px] w-full border mt-3 rounded-lg text-content" [attr.aria-label]="'Content list' | translate">
           <caption class="sr-only">
-            {{ config.label }} {{ 'available to the admin' | translate }}
+            {{ '{{label}} available to the admin' | translate: { label: config.label } }}
           </caption>
           <thead>
             <tr class="bg-primary-60 rounded-lg border-b">
               <th scope="col" class="text-left p-4 rounded border-r text-sm text-content">
                 <input
                   type="checkbox"
-                  [attr.aria-label]="('Select every' | translate) + ' ' + config.label.toLowerCase() + ' ' + ('on this page' | translate)"
+                  [attr.aria-label]="'Select every {{label}} on this page' | translate: { label: config.label.toLowerCase() }"
                   [checked]="allSelected"
                   (change)="toggleSelectAll($any($event.target).checked)"
                 />
@@ -280,7 +280,7 @@
               <td class="p-4 border-r align-top">
                 <input
                   type="checkbox"
-                  [attr.aria-label]="('Select this' | translate) + ' ' + config.singular.toLowerCase()"
+                  [attr.aria-label]="'Select this {{singular}}' | translate: { singular: config.singular.toLowerCase() }"
                   [checked]="selectedIds.has(record._id)"
                   (change)="toggleSelect(record._id, $any($event.target).checked)"
                 />
@@ -478,7 +478,7 @@
 
   <app-modal *ngIf="showUploadReport">
     <h2 class="text-lg font-semibold mb-2 text-content" id="modal-title">
-      {{ 'Upload report of' | translate }} {{ uploadFileName }}
+      {{ 'Upload report of {{file}}' | translate: { file: uploadFileName } }}
     </h2>
 
     <p class="mb-2 text-content">{{ uploadMessage }}</p>
@@ -491,7 +491,7 @@
     <div class="max-h-72 overflow-y-auto mb-4">
       <table class="min-w-full text-left text-sm">
         <caption class="sr-only">
-          {{ 'One row for each' | translate }} {{ config.singular.toLowerCase() }} {{ 'of the file' | translate }}
+          {{ 'One row for each {{singular}} of the file' | translate: { singular: config.singular.toLowerCase() } }}
         </caption>
         <thead>
           <tr class="bg-primary-60">
@@ -555,7 +555,7 @@
         [disabled]="!uploadCanSave || isUploading"
         (click)="saveUpload()"
       >
-        {{ isUploading ? ('Saving...' | translate) : (('Save the' | translate) + ' ' + config.label.toLowerCase()) }}
+        {{ isUploading ? ('Saving...' | translate) : ('Save the {{label}}' | translate: { label: config.label.toLowerCase() }) }}
       </button>
     </div>
   </app-modal>

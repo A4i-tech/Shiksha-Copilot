@@ -7,7 +7,7 @@
       (click)="cancel()"
     />
     <h1 class="ml-3 text-2xl md:text-[32px] md:leading-[48px] font-bold text-content">
-      {{ (isCreate ? 'Add' : (isReadonly ? 'View' : 'Edit')) | translate }} {{ config.singular.toLowerCase() }}
+      {{ (isCreate ? 'Add {{singular}}' : (isReadonly ? 'View {{singular}}' : 'Edit {{singular}}')) | translate: { singular: config.singular.toLowerCase() } }}
     </h1>
   </div>
 
@@ -233,7 +233,7 @@
                 <input
                   type="text"
                   class="form-control flex-1"
-                  [placeholder]="('Enter option' | translate) + ' ' + option.label"
+                  [placeholder]="'Enter option {{option}}' | translate: { option: option.label }"
                   [ngModel]="option.text"
                   [name]="field.field + '-' + i"
                   (ngModelChange)="onMcqOptionTextChange(field, i, $event)"
