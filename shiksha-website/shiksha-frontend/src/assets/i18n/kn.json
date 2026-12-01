@@ -664,6 +664,8 @@
   "Exceeds total marks": "ಒಟ್ಟು ಅಂಕಗಳನ್ನು ಮೀರುತ್ತದೆ",
   "Exceeds total marks — remove from Selected first": "ಒಟ್ಟು ಅಂಕಗಳನ್ನು ಮೀರುತ್ತದೆ — ಮೊದಲು ಆಯ್ಕೆಮಾಡಿದವುಗಳಿಂದ ತೆಗೆಯಿರಿ",
   "Only {{marks}} mark(s) remaining. Greyed questions would exceed the total — remove questions from Selected to free marks.": "ಕೇವಲ {{marks}} ಅಂಕ(ಗಳು) ಉಳಿದಿವೆ. ಬೂದು ಬಣ್ಣದ ಪ್ರಶ್ನೆಗಳು ಒಟ್ಟು ಅಂಕಗಳನ್ನು ಮೀರುತ್ತವೆ — ಅಂಕಗಳನ್ನು ಮುಕ್ತಗೊಳಿಸಲು ಆಯ್ಕೆಮಾಡಿದವುಗಳಿಂದ ಪ್ರಶ್ನೆಗಳನ್ನು ತೆಗೆಯಿರಿ.",
+  "Alternate: 0 marks": "ಪರ್ಯಾಯ: 0 ಅಂಕಗಳು",
+  "{{count}} selected questions are alternates and add 0 marks. Students can choose which to answer.": "{{count}} ಆಯ್ಕೆಮಾಡಿದ ಪ್ರಶ್ನೆಗಳು ಪರ್ಯಾಯಗಳಾಗಿದ್ದು 0 ಅಂಕಗಳನ್ನು ಸೇರಿಸುತ್ತವೆ. ವಿದ್ಯಾರ್ಥಿಗಳು ಯಾವುದಕ್ಕೆ ಉತ್ತರಿಸಬೇಕೆಂದು ಆಯ್ಕೆ ಮಾಡಬಹುದು.",
   "Please complete the configuration and distributions.": "ದಯವಿಟ್ಟು ಸಂರಚನೆ ಮತ್ತು ವಿತರಣೆಯನ್ನು ಪೂರ್ಣ ಮಾಡಿ.",
   "Please enter a total marks value greater than 0.": "ದಯವಿಟ್ಟು ಒಟ್ಟು ಅಂಕಗಳ ಮೌಲ್ಯವನ್ನು 0 ಕ್ಕಿಂತ ಹೆಚ್ಚಾಗಿ ನಮೂದಿಸಿ.",
   "Increase the total marks or select fewer chapters.": "ಒಟ್ಟು ಅಂಕಗಳನ್ನು ಹೆಚ್ಚಿಸಿ ಅಥವಾ ಕಡಿಮೆ ಅಧ್ಯಾಯಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ.",
