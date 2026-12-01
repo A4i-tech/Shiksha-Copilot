@@ -1557,5 +1557,6 @@
   "{{singular}} approved successfully": "{{singular}} approved successfully",
   "{{singular}} sent back to draft": "{{singular}} sent back to draft",
   "{{singular}} added successfully": "{{singular}} added successfully",
-  "{{singular}} updated successfully": "{{singular}} updated successfully"
+  "{{singular}} updated successfully": "{{singular}} updated successfully",
+  "Resource plan": "Resource plan"
 }
