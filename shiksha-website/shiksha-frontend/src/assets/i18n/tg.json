@@ -1140,5 +1140,10 @@
   "Type the answer, or add an image (paste one in, or pick a file).": "Type the answer, or add an image (paste one in, or pick a file).",
   "Chapter reference": "Chapter reference",
   "Options": "ఎంపికలు",
-  "Pairs": "Pairs"
+  "Pairs": "Pairs",
+  "Generation options": "రూపకల్పన ఎంపికలు",
+  "Generate New Period Plan": "కొత్త పీరియడ్ ప్రణాళికను రూపొందించండి",
+  "Generate New Question Paper": "కొత్త ప్రశ్నపత్రాన్ని రూపొందించండి",
+  "Generate New Lesson Resource": "కొత్త పాఠ్య వనరును రూపొందించండి",
+  "Generate New Presentation": "కొత్త ప్రెజెంటేషన్‌ను రూపొందించండి"
 }

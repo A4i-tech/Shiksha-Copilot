@@ -1554,5 +1554,10 @@
   "Type the answer, or add an image (paste one in, or pick a file).": "Type the answer, or add an image (paste one in, or pick a file).",
   "Chapter reference": "Chapter reference",
   "Options": "Options",
-  "Pairs": "Pairs"
+  "Pairs": "Pairs",
+  "Generation options": "Generation options",
+  "Generate New Period Plan": "Generate New Period Plan",
+  "Generate New Question Paper": "Generate New Question Paper",
+  "Generate New Lesson Resource": "Generate New Lesson Resource",
+  "Generate New Presentation": "Generate New Presentation"
 }
