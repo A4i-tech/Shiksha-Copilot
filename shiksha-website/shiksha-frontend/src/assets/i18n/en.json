@@ -919,6 +919,8 @@
   "Exceeds total marks": "Exceeds total marks",
   "Exceeds total marks — remove from Selected first": "Exceeds total marks — remove from Selected first",
   "Only {{marks}} mark(s) remaining. Greyed questions would exceed the total — remove questions from Selected to free marks.": "Only {{marks}} mark(s) remaining. Greyed questions would exceed the total — remove questions from Selected to free marks.",
+  "Alternate: 0 marks": "Alternate: 0 marks",
+  "{{count}} selected questions are alternates and add 0 marks. Students can choose which to answer.": "{{count}} selected questions are alternates and add 0 marks. Students can choose which to answer.",
   "Please complete the configuration and distributions.": "Please complete the configuration and distributions.",
   "Please enter a total marks value greater than 0.": "Please enter a total marks value greater than 0.",
   "Increase the total marks or select fewer chapters.": "Increase the total marks or select fewer chapters.",
