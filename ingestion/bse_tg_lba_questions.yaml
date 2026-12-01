@@ -57,11 +57,14 @@ steps:
 
         For every answerType except "match_the_following", also produce:
         - text: the exact question text without the leading number.
-        - keyAnswer: the correct answer when stated, else null. The source
-          states answers two ways: an explicit "Answer:" line, OR — for MCQs
-          especially — the correct option's text simply repeated as its own
-          line directly after the four options, with no "Answer:" label or
-          lettered prefix stripped. Treat both forms as the stated answer.
+        - keyAnswer: the answer ONLY when the source text states it, else
+          null. The source states answers two ways: an explicit "Answer:" or
+          "Ans:" line, OR — for MCQs especially — the correct option's text
+          simply repeated as its own line directly after the four options.
+          Treat both forms as the stated answer. NEVER solve the question,
+          infer the answer, or pick the likely option. If no stated answer
+          line exists for a question, keyAnswer MUST be null. Curators fill
+          missing answers later.
 
         For answerType "mcq" only, also produce:
         - options: the option strings exactly as printed, without the leading
