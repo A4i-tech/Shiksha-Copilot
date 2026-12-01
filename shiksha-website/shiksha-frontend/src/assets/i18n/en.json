@@ -1434,5 +1434,10 @@
   "Select teacher": "Select teacher",
   "New role": "New role",
   "Select a role": "Select a role",
-  "Each row needs the phone number of an existing teacher and the school role name, for example Power Teacher.": "Each row needs the phone number of an existing teacher and the school role name, for example Power Teacher."
+  "Each row needs the phone number of an existing teacher and the school role name, for example Power Teacher.": "Each row needs the phone number of an existing teacher and the school role name, for example Power Teacher.",
+  "Generation options": "Generation options",
+  "Generate New Period Plan": "Generate New Period Plan",
+  "Generate New Question Paper": "Generate New Question Paper",
+  "Generate New Lesson Resource": "Generate New Lesson Resource",
+  "Generate New Presentation": "Generate New Presentation"
 }

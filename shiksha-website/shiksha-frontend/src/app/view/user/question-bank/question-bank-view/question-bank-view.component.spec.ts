@@ -44,7 +44,7 @@ describe('QuestionBankViewComponent', () => {
     spyOn(component, 'downloadAnswerKey').and.returnValue(Promise.resolve());
     component.download('ak');
     await Promise.resolve();
-    expect(track).toHaveBeenCalledWith('artifact-downloaded', { type: 'question-paper', format: 'docx', kind: 'answer-key' });
+    expect(track).toHaveBeenCalledWith('question-paper-downloaded', { format: 'docx', kind: 'answer-key' });
   });
 
   it('should create', () => {
