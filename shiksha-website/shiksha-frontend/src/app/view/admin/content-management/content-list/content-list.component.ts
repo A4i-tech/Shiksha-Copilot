@@ -458,7 +458,7 @@ export class ContentListComponent implements OnInit, OnDestroy {
   }
 
   get uploadInstructions(): string[] {
-    const label = this.config.label.toLowerCase();
+    const label = this.config?.label?.toLowerCase() || 'records';
     return [
       `${this.translateService.instant('The file is a JSON array of')} ${label} ${this.translateService.instant('(or an object with a rows array), or an Excel (.xlsx) file with one header row.')}`,
       this.translateService.instant('The upload runs a check first. Nothing is saved until you press Save.'),
