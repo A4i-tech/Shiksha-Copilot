@@ -26,6 +26,18 @@
 							class="btn-outline-primary h-9 w-full sm:w-auto">
 							<span class="text-nowrap">{{'Change Role' | translate}}</span>
 					</button>
+					<button (click)="openBulkDialog('edit')" [hasPermission]="['user.edit']"
+							*ngIf="getType()?.type === 'user'" data-testid="bulk-edit-btn"
+							[disabled]="!selectedIds.size"
+							class="btn-outline-primary h-9 w-full sm:w-auto">
+							<span class="text-nowrap">{{'Edit Selected' | translate}}</span>
+					</button>
+					<button (click)="openBulkDialog('delete')" [hasPermission]="['user.delete']"
+							*ngIf="getType()?.type === 'user'" data-testid="bulk-delete-btn"
+							[disabled]="!selectedIds.size"
+							class="btn-outline-primary h-9 w-full sm:w-auto">
+							<span class="text-nowrap">{{'Delete Selected' | translate}}</span>
+					</button>
 					<button [hasPermission]="['user.create']"
 							class="btn-primary h-9 w-full sm:w-auto" (click)="openAddUserFormComp()">
 							<div class="flex items-center justify-center gap-2">
@@ -333,6 +345,33 @@
 								(downloadExcelTemplate)="excelDownloadService.downloadTemplate('teacher_role')"></app-upload-popup>
 			</app-modal>
 
+				<app-modal *ngIf="bulkDialog">
+						<div role="dialog" aria-modal="true" aria-labelledby="bulk-dialog-title" data-testid="bulk-dialog">
+								<h1 id="bulk-dialog-title" class="font-bold text-[20px] text-content mb-4">{{(bulkDialog === 'delete' ? 'Delete Selected' : 'Edit Selected') | translate}}</h1>
+								<p class="text-sm text-content-60 mb-3" data-testid="bulk-dialog-count">{{ selectedIds.size }} {{'teachers selected' | translate}}</p>
+								<p *ngIf="bulkDialog === 'delete'" class="text-sm text-content mb-3" data-testid="bulk-delete-warning">{{'Delete the selected teachers? They lose access to the app.' | translate}}</p>
+								<ng-container *ngIf="bulkDialog === 'edit'">
+										<ng-container *ngIf="canAssignRole">
+										<label for="bulk-edit-school" class="block text-sm text-content-60 mb-1">{{'New school' | translate}}</label>
+										<select id="bulk-edit-school" [formControl]="editSchoolControl" class="w-full h-10 px-3 border rounded bg-white text-content mb-3" data-testid="bulk-edit-school">
+												<option [ngValue]="null">{{'No change' | translate}}</option>
+												<option *ngFor="let school of bulkSchoolOptions" [ngValue]="school._id">{{ school.name }}</option>
+										</select>
+										</ng-container>
+										<label for="bulk-edit-status" class="block text-sm text-content-60 mb-1">{{'New status' | translate}}</label>
+										<select id="bulk-edit-status" [formControl]="editStatusControl" class="w-full h-10 px-3 border rounded bg-white text-content" data-testid="bulk-edit-status">
+												<option [ngValue]="null">{{'No change' | translate}}</option>
+												<option [ngValue]="true">{{'Active' | translate}}</option>
+												<option [ngValue]="false">{{'Inactive' | translate}}</option>
+										</select>
+								</ng-container>
+								<div class="mt-8 flex items-center justify-end gap-2">
+										<button class="w-24 btn-outline-primary" data-testid="bulk-dialog-cancel" (click)="closeDialogs()">{{'Cancel' | translate}}</button>
+										<button class="btn-primary w-24" data-testid="bulk-dialog-confirm" [disabled]="submittingRole || (bulkDialog === 'edit' && !editSchoolControl.value && editStatusControl.value === null)" (click)="confirmBulk()">{{'Confirm' | translate}}</button>
+								</div>
+						</div>
+				</app-modal>
+
 				<app-modal *ngIf="showRoleDialog">
 						<div role="dialog" aria-modal="true" aria-labelledby="change-role-title" data-testid="change-role-dialog">
 								<h1 id="change-role-title" class="font-bold text-[20px] text-content mb-4">{{'Change Role' | translate}}</h1>
@@ -343,7 +382,7 @@
 										<option *ngFor="let role of userRolesDropdownOptions" [ngValue]="role._id">{{ role.name }}</option>
 								</select>
 								<div class="mt-8 flex items-center justify-end gap-2">
-										<button class="w-24 btn-outline-primary" data-testid="change-role-cancel" (click)="closeRoleDialog()">{{'Cancel' | translate}}</button>
+										<button class="w-24 btn-outline-primary" data-testid="change-role-cancel" (click)="closeDialogs()">{{'Cancel' | translate}}</button>
 										<button class="btn-primary w-24" data-testid="change-role-confirm" [disabled]="!roleControl.value || submittingRole" (click)="confirmRoleChange()">{{'Confirm' | translate}}</button>
 								</div>
 						</div>

@@ -150,6 +150,10 @@ export class UserStaffListComponent implements OnInit,AfterViewInit{
   private selectedNames = new Map<string, string>();
   submittingRole = false;
   showRoleDialog = false;
+  bulkDialog: 'delete' | 'edit' | null = null;
+  editSchoolControl = new FormControl<string | null>(null);
+  editStatusControl = new FormControl<boolean | null>(null);
+  bulkSchoolOptions: any[] = [];
   roleUploadMode = false;
   roleControl = new FormControl<string | null>(null);
   readonly defaultInstructions = [
@@ -495,8 +499,43 @@ export class UserStaffListComponent implements OnInit,AfterViewInit{
   }
 
   @HostListener('document:keydown.escape')
-  closeRoleDialog() {
+  closeDialogs() {
     this.showRoleDialog = false;
+    this.bulkDialog = null;
+  }
+
+  openBulkDialog(kind: 'delete' | 'edit') {
+    this.editSchoolControl.reset();
+    this.editStatusControl.reset();
+    this.bulkDialog = kind;
+    if (kind === 'edit' && this.canAssignRole) this.userManagementService.getSchoolList(true, {}).subscribe((res: any) => (this.bulkSchoolOptions = res.data.results));
+  }
+
+  confirmBulk() {
+    const ids = [...this.selectedIds];
+    let request;
+    if (this.bulkDialog === 'delete') {
+      request = this.commonStaffUserService.bulkDelete(ids);
+    } else {
+      const schoolId = this.editSchoolControl.value;
+      const status = this.editStatusControl.value;
+      request = this.commonStaffUserService.bulkEdit(ids, { ...(schoolId && { schoolId }), ...(status !== null && { isActive: status }) });
+    }
+    this.submittingRole = true;
+    request.pipe(finalize(() => (this.submittingRole = false))).subscribe({
+      next: (res) => {
+        this.reportBulkResult(res);
+        this.bulkDialog = null;
+        this.getUsersList(this.filterObj);
+      },
+      error: (err) => this.utility.handleError(err),
+    });
+  }
+
+  private reportBulkResult(res: { message: string; data: { failed: { userId: string; message: string }[] } }) {
+    const details = res.data.failed.map((f) => `${this.selectedNames.get(f.userId)}: ${f.message}`).join('; ');
+    if (res.data.failed.length) this.utility.showWarning(`${res.message} ${details}`);
+    else this.utility.showSuccess(res.message);
   }
 
   confirmRoleChange() {
@@ -505,9 +544,7 @@ export class UserStaffListComponent implements OnInit,AfterViewInit{
     this.submittingRole = true;
     this.commonStaffUserService.bulkChangeRole([...this.selectedIds], roleId).pipe(finalize(() => (this.submittingRole = false))).subscribe({
       next: (res) => {
-        const details = res.data.failed.map((f: { userId: string; message: string }) => `${this.selectedNames.get(f.userId)}: ${f.message}`).join('; ');
-        if (res.data.failed.length) this.utility.showWarning(`${res.message} ${details}`);
-        else this.utility.showSuccess(res.message);
+        this.reportBulkResult(res);
         this.showRoleDialog = false;
         this.getUsersList(this.filterObj);
       },

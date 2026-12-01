@@ -974,5 +974,11 @@
   "Generate New Period Plan": "ಹೊಸ ಪಿರಿಯಡ್ ಯೋಜನೆಯನ್ನು ರಚಿಸಿ",
   "Generate New Question Paper": "ಹೊಸ ಪ್ರಶ್ನೆ ಪತ್ರಿಕೆಯನ್ನು ರಚಿಸಿ",
   "Generate New Lesson Resource": "ಹೊಸ ಪಾಠ ಸಂಪನ್ಮೂಲವನ್ನು ರಚಿಸಿ",
-  "Generate New Presentation": "ಹೊಸ ಪ್ರೆಸೆಂಟೇಶನ್ ರಚಿಸಿ"
+  "Generate New Presentation": "ಹೊಸ ಪ್ರೆಸೆಂಟೇಶನ್ ರಚಿಸಿ",
+  "Edit Selected": "ಆಯ್ದವುಗಳನ್ನು ಸಂಪಾದಿಸಿ",
+  "Delete Selected": "ಆಯ್ದವುಗಳನ್ನು ಅಳಿಸಿ",
+  "Delete the selected teachers? They lose access to the app.": "ಆಯ್ದ ಶಿಕ್ಷಕರನ್ನು ಅಳಿಸಬೇಕೆ? ಅವರು ಆ್ಯಪ್ ಪ್ರವೇಶ ಕಳೆದುಕೊಳ್ಳುತ್ತಾರೆ.",
+  "New school": "ಹೊಸ ಶಾಲೆ",
+  "New status": "ಹೊಸ ಸ್ಥಿತಿ",
+  "No change": "ಬದಲಾವಣೆ ಇಲ್ಲ"
 }

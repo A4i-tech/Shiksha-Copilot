@@ -61,4 +61,22 @@ describe('UserStaffListComponent', () => {
     component.confirmRoleChange();
     expect(spy).toHaveBeenCalledWith(['a', 'b'], 'role1');
   });
+
+  it('bulk delete sends the selected ids', () => {
+    const spy = spyOn(TestBed.inject(StaffUserCommonService), 'bulkDelete').and.returnValue(of({ message: 'ok', data: { updated: 2, failed: [] } }));
+    component.selectedIds = new Set(['a', 'b']);
+    component.bulkDialog = 'delete';
+    component.confirmBulk();
+    expect(spy).toHaveBeenCalledWith(['a', 'b']);
+    expect(component.bulkDialog).toBeNull();
+  });
+
+  it('bulk edit sends only the fields that were chosen', () => {
+    const spy = spyOn(TestBed.inject(StaffUserCommonService), 'bulkEdit').and.returnValue(of({ message: 'ok', data: { updated: 1, failed: [] } }));
+    component.selectedIds = new Set(['a']);
+    component.bulkDialog = 'edit';
+    component.editStatusControl.setValue(false);
+    component.confirmBulk();
+    expect(spy).toHaveBeenCalledWith(['a'], { isActive: false });
+  });
 });
