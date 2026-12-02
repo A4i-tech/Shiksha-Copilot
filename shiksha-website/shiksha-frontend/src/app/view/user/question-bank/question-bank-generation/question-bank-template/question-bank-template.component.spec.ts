@@ -53,14 +53,16 @@ describe('QuestionBankTemplateComponent', () => {
     expect(component.wouldExceedTotal({ _id: 'f', type: 'MCQ', marks: 1 })).toBe(false);
   });
 
-  it('blocks a pick once its row holds Total Questions picks', () => {
-    component.totalMarks = 10;
+  it('counts every pick of an answer-all row, up to the total marks', () => {
+    component.totalMarks = 3;
     component.templateData = [{ type: 'MCQ', marksPerQuestion: 1, numberOfQuestions: 2, answerCount: 2 }];
     component.selectedQuestions = [
       { _id: 'a', type: 'MCQ', marks: 1 },
       { _id: 'b', type: 'MCQ', marks: 1 },
+      { _id: 'c', type: 'MCQ', marks: 1 },
     ];
-    expect(component.wouldExceedTotal({ _id: 'c', type: 'MCQ', marks: 1 })).toBe(true);
-    expect(component.wouldExceedTotal({ _id: 'd', type: 'SHORT', marks: 1 })).toBe(false);
+    expect(component.alternateCount).toBe(0);
+    expect(component.currentTotalMarks).toBe(3);
+    expect(component.wouldExceedTotal({ _id: 'd', type: 'MCQ', marks: 1 })).toBe(true);
   });
 });

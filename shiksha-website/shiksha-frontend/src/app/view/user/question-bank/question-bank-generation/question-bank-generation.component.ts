@@ -686,7 +686,7 @@ export class QuestionBankGenerationComponent implements OnInit, OnDestroy {
       const row = (this.templateData || []).find(
         r => r.type === q.type && Number(r.marksPerQuestion) === Number(q.marks)
       );
-      if (!row) { total += Number(q.marks); continue; }
+      if (!row || this.rowAns(row) >= this.rowQty(row)) { total += Number(q.marks); continue; }
       const count = (countByRow.get(row) || 0) + 1;
       countByRow.set(row, count);
       const cap = this.rowAns(row);
@@ -798,9 +798,9 @@ export class QuestionBankGenerationComponent implements OnInit, OnDestroy {
           heading: q.heading,
           marksPerQuestion: Number(q.marks),
           numberOfQuestions: 0,
-          // No matching template row means no choice group, so every question in the
+          // No choice row means no choice group, so every question in the
           // section is required; numberOfQuestions is filled in below, once counted.
-          answerCount: templateRow ? Number(templateRow.answerCount) : null,
+          answerCount: templateRow && this.rowAns(templateRow) < this.rowQty(templateRow) ? this.rowAns(templateRow) : null,
           questions: []
         });
       }

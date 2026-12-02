@@ -206,7 +206,7 @@ export class QuestionBankTemplateComponent implements OnInit, OnChanges, AfterVi
     const countByRow = new Map<any, number>();
     return list.map(q => {
       const row = this.matchingRow(q);
-      if (!row) return true;
+      if (!row || Number(row.answerCount) >= Number(row.numberOfQuestions)) return true;
       const count = (countByRow.get(row) || 0) + 1;
       countByRow.set(row, count);
       return count <= Number(row.answerCount);
@@ -219,15 +219,8 @@ export class QuestionBankTemplateComponent implements OnInit, OnChanges, AfterVi
     return flags[flags.length - 1] ? Number(q.marks) : 0;
   }
 
-  /** True when q's template row already holds its Total Questions picks. */
-  private rowIsFull(q: any): boolean {
-    const row = this.matchingRow(q);
-    if (!row) return false;
-    return this.selectedQuestions.filter(s => this.matchingRow(s) === row).length >= Number(row.numberOfQuestions);
-  }
-
   wouldExceedTotal(q: any): boolean {
-    return this.rowIsFull(q) || this.currentTotalMarks + this.marginalMarks(q) > this.totalMarks;
+    return this.currentTotalMarks + this.marginalMarks(q) > this.totalMarks;
   }
 
   selectQuestion(q: any) {
