@@ -641,6 +641,9 @@ export class LessonPlanViewEditComponent implements OnInit {
             onSaved();
           } else if (this.planDetails.isGenerated && !isCompleted) {
             this.router.navigate(['/generation-status']);
+          } else if (isCompleted) {
+            // open the saved plan in view mode so its downloads are available
+            this.router.navigate(['/content-generation', 'lesson-plan', lessonId]);
           } else {
             this.router.navigate(['/content-generation']);
           }
@@ -700,6 +703,8 @@ export class LessonPlanViewEditComponent implements OnInit {
           this.hasUnsavedChanges = false;
           if (onSaved) {
             onSaved();
+          } else if (isCompleted) {
+            this.router.navigate(['/content-generation', 'resource-plan', resourceId]);
           } else {
             this.router.navigate(['/content-generation']);
           }
