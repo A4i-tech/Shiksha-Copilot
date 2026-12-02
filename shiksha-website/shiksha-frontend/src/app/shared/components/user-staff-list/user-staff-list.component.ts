@@ -153,7 +153,7 @@ export class UserStaffListComponent implements OnInit,AfterViewInit{
   bulkDialog: 'delete' | 'edit' | null = null;
   editSchoolControl = new FormControl<string | null>(null);
   editStatusControl = new FormControl<boolean | null>(null);
-  bulkSchoolOptions: any[] = [];
+  bulkSchoolOptions: { _id: string; name: string }[] = [];
   roleUploadMode = false;
   roleControl = new FormControl<string | null>(null);
   readonly defaultInstructions = [
