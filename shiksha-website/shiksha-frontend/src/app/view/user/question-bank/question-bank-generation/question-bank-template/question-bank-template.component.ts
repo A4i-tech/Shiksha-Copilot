@@ -206,7 +206,7 @@ export class QuestionBankTemplateComponent implements OnInit, OnChanges, AfterVi
     const countByRow = new Map<any, number>();
     return list.map(q => {
       const row = this.matchingRow(q);
-      if (!row) return true;
+      if (!row || Number(row.answerCount) >= Number(row.numberOfQuestions)) return true;
       const count = (countByRow.get(row) || 0) + 1;
       countByRow.set(row, count);
       return count <= Number(row.answerCount);
