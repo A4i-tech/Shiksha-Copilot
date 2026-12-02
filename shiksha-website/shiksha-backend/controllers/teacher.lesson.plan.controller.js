@@ -4,6 +4,11 @@ const TeacherLessonPlanManager = require("../managers/teacher.lesson.plan.manage
 const BaseController = require("./base.controller.js");
 const { intersectFilters } = require("../helper/scope.helper");
 const escapeRegExp = require("lodash/escapeRegExp");
+
+// Lesson-plan presentations are shared by every teacher: shiksha-api stores them under its SYSTEM_USER_ID
+// (24 zeros), looks them up by exact owner and skips the per-user job limit for it. Sending the teacher's real id
+// here would make each teacher miss the shared presentation and regenerate it, so keep this value.
+const SYSTEM_USER_ID = "0".repeat(24);
 /** @extends {BaseController<TeacherLessonPlanManager>} */
 class TeacherLessonPlanController extends BaseController {
 	constructor() {
@@ -136,7 +141,7 @@ class TeacherLessonPlanController extends BaseController {
 		const { lessonPlanId } = req.params;
 		const pythonUrl = process.env.LLM_API_BASE_URL;
 		const response = await axios.get(`${pythonUrl}/presentation/jobs`, {
-			headers: {"X-User-ID": "0".repeat(24)},
+			headers: {"X-User-ID": SYSTEM_USER_ID},
 			params: {tags: `lesson-plan-${lessonPlanId}`, limit: 1}
 		});
 		if (response.data.length > 0) {
@@ -152,7 +157,7 @@ class TeacherLessonPlanController extends BaseController {
 
 		const pythonUrl = process.env.LLM_API_BASE_URL;
 		let response = await axios.get(`${pythonUrl}/presentation/jobs`, {
-			headers: {"X-User-ID": "0".repeat(24)},
+			headers: {"X-User-ID": SYSTEM_USER_ID},
 			params: {tags: `lesson-plan-${lessonPlanId}`, limit: 1}
 		});
 		if (response.data.length > 0) {
@@ -174,7 +179,7 @@ class TeacherLessonPlanController extends BaseController {
 		formData.append("slides", 16);
 		formData.append("tags", `lesson-plan-${lessonPlanId}`);
 		formData.append("instruction", "");
-		response = await axios.post(`${pythonUrl}/presentation/job`, formData, {headers: {"Content-Type": "multipart/form-data", "X-User-ID": "0".repeat(24)}});
+		response = await axios.post(`${pythonUrl}/presentation/job`, formData, {headers: {"Content-Type": "multipart/form-data", "X-User-ID": SYSTEM_USER_ID}});
 		return res.status(200).json(response.data);
 	}
 
