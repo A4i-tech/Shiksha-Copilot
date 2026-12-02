@@ -219,8 +219,15 @@ export class QuestionBankTemplateComponent implements OnInit, OnChanges, AfterVi
     return flags[flags.length - 1] ? Number(q.marks) : 0;
   }
 
+  /** True when q's template row already holds its Total Questions picks. */
+  private rowIsFull(q: any): boolean {
+    const row = this.matchingRow(q);
+    if (!row) return false;
+    return this.selectedQuestions.filter(s => this.matchingRow(s) === row).length >= Number(row.numberOfQuestions);
+  }
+
   wouldExceedTotal(q: any): boolean {
-    return this.currentTotalMarks + this.marginalMarks(q) > this.totalMarks;
+    return this.rowIsFull(q) || this.currentTotalMarks + this.marginalMarks(q) > this.totalMarks;
   }
 
   selectQuestion(q: any) {
