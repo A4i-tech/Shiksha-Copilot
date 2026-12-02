@@ -412,7 +412,7 @@
         [hasPermission]="[isLesson ? 'lesson-plan.edit' : 'lesson-resource.edit']"
         type="submit"
         class="btn-primary"
-        [disabled]="!feedback"
+        [disabled]="!feedback || isSaving"
       >
         {{ "Save" | translate }} {{ currentType | translate }}
       </button>
