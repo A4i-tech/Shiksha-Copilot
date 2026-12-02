@@ -9,8 +9,6 @@ const {
 	validateRegenerate,
 } = require("../validations/teacher.lesson.plan.validation.js");
 
-const verifyWebhookSignature = require("../middlewares/webhook.signature.js");
-
 const teacherLessonPlanController = new TeacherLessonPlanController();
 
 router.get(
@@ -102,7 +100,6 @@ router.post(
 
 router.post(
     "/teacher-lesson-plan/webhook",
-    verifyWebhookSignature,
     validateWebhook,
     asyncMiddleware(
         teacherLessonPlanController.handleWebhook.bind(
