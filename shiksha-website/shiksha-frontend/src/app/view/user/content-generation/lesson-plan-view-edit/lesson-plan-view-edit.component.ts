@@ -118,6 +118,11 @@ export class LessonPlanViewEditComponent implements OnInit {
 
   isSaved = false;
 
+  isSaving = false;
+
+  // set by the post-save redirect (?tab=documents) to land on the downloads
+  private openDocumentsOnLoad = false;
+
   docTypeValues = [
     {
       type: 'docx',
@@ -193,6 +198,8 @@ export class LessonPlanViewEditComponent implements OnInit {
       this.activeTab.set('Lesson Resource');
       this.currentType = 'Lesson Resource';
     }
+    this.openDocumentsOnLoad =
+      this.activatedRoute.snapshot.queryParamMap.get('tab') === 'documents';
 
     this.modeSubscription = this.activatedRoute.data.subscribe((data: any) => {
       this.mode = data.mode;
@@ -425,6 +432,10 @@ export class LessonPlanViewEditComponent implements OnInit {
     }
     this.generationState = unsaved && plan.status !== PlanStatus.Completed ? 'failed' : null;
     this.setContent();
+    // select after load so the Documents tab builds its list from the loaded plan
+    if (this.openDocumentsOnLoad) {
+      this.activeTab.set('Documents');
+    }
   }
 
   setContent() {
@@ -642,6 +653,16 @@ export class LessonPlanViewEditComponent implements OnInit {
   }
 
   save(isCompleted: boolean, onSaved?: () => void) {
+    // one save at a time: blocks repeated clicks, Enter and the schedule/draft paths
+    if (this.isSaving) {
+      return;
+    }
+    this.isSaving = true;
+    const completedNavigation = {
+      queryParams: { tab: 'documents' },
+      replaceUrl: true,
+    };
+
     if (this.isLesson) {
       const lessonId =
         this.mode === 'draft' ? this.planId : this.planDetails._id;
@@ -665,6 +686,7 @@ export class LessonPlanViewEditComponent implements OnInit {
         this.contentGenService.createFeedback(data),
       ]).subscribe({
         next: (responses: any[]) => {
+          this.isSaving = false;
           const [lessonPlanResponse, feedbackResponse] = responses;
 
           const lessonPlanMessage =
@@ -694,12 +716,13 @@ export class LessonPlanViewEditComponent implements OnInit {
             this.router.navigate(['/generation-status']);
           } else if (isCompleted) {
             // open the saved plan in view mode so its downloads are available
-            this.router.navigate(['/content-generation', 'lesson-plan', lessonId]);
+            this.router.navigate(['/content-generation', 'lesson-plan', lessonId], completedNavigation);
           } else {
             this.router.navigate(['/content-generation']);
           }
         },
         error: (err: any) => {
+          this.isSaving = false;
           this.utilityService.handleError(err);
         },
       });
@@ -729,6 +752,7 @@ export class LessonPlanViewEditComponent implements OnInit {
         this.contentGenService.createResourceFeedback(data),
       ]).subscribe({
         next: (res: any[]) => {
+          this.isSaving = false;
           this.utilityService.handleResponse(res);
           const [ResPlanResponse, feedbackResponse] = res;
 
@@ -755,12 +779,13 @@ export class LessonPlanViewEditComponent implements OnInit {
           if (onSaved) {
             onSaved();
           } else if (isCompleted) {
-            this.router.navigate(['/content-generation', 'resource-plan', resourceId]);
+            this.router.navigate(['/content-generation', 'resource-plan', resourceId], completedNavigation);
           } else {
             this.router.navigate(['/content-generation']);
           }
         },
         error: (err) => {
+          this.isSaving = false;
           this.utilityService.handleError(err);
         },
       });
