@@ -207,12 +207,27 @@
               (ngModelChange)="onFieldChange(field, $event)"
             ></app-dropdown>
 
-            <div *ngSwitchCase="'sections'" class="space-y-6">
-              <div *ngFor="let section of formValues[field.field]" [attr.data-testid]="'section-' + section.id">
-                <h3 class="text-base font-semibold text-content mb-2">{{ section.title }}</h3>
-                <app-section-editor [section]="section"></app-section-editor>
+            <ng-container *ngSwitchCase="'sections'">
+            <p *ngIf="templateError" class="text-sm text-error" role="alert" data-testid="template-error">{{ templateError }}</p>
+
+            <div *ngIf="!templateError" class="flex flex-col md:flex-row gap-6">
+              <nav class="md:w-56 shrink-0 md:sticky md:top-4 self-start" data-testid="section-sidebar" [attr.aria-label]="'Sections' | translate">
+                <ul class="space-y-1">
+                  <li *ngFor="let section of formValues[field.field]">
+                    <button type="button" class="w-full text-left px-3 py-2 rounded text-sm text-content hover:bg-primary-60" (click)="scrollToSection(section.id)">
+                      {{ section.title | translate }}
+                    </button>
+                  </li>
+                </ul>
+              </nav>
+              <div class="flex-1 min-w-0 space-y-6">
+                <div *ngFor="let section of formValues[field.field]" [attr.id]="'section-' + section.id" [attr.data-testid]="'section-' + section.id">
+                  <h3 class="text-base font-semibold text-content mb-2">{{ section.title }}</h3>
+                  <app-section-editor [section]="section"></app-section-editor>
+                </div>
               </div>
             </div>
+            </ng-container>
 
             <div *ngSwitchCase="'videos'" class="space-y-2">
               <div *ngFor="let video of formValues[field.field]; let i = index" class="flex flex-col sm:flex-row gap-2">

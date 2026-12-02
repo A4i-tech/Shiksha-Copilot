@@ -429,6 +429,54 @@ class ChapterManager extends BaseManager {
     }
   }
 
+  async createMissingChapters(rows, dryRun, userId) {
+    const subjects = await MasterSubject.find({ isDeleted: { $ne: true } }).lean();
+    const out = [];
+
+    for (const { chapterName, ...row } of rows) {
+      const topics = chapterName?.trim();
+      if (!topics || row.chapterId) {
+        out.push(row);
+        continue;
+      }
+      const chapter = dryRun ? null : await this._findOrCreateChapter(row, topics, subjects, userId);
+      out.push({ ...row, chapterId: chapter ? String(chapter._id) : topics });
+    }
+
+    return out;
+  }
+
+  async _findOrCreateChapter(row, topics, subjects, userId) {
+    if (!row.subject || !row.medium) return null;
+
+    const subject = subjects.find(
+      (item) => item.boards.includes(row.board) && item.subjectName.toLowerCase() === row.subject.trim().toLowerCase()
+    );
+    if (!subject) return null;
+
+    const medium = row.medium.toLowerCase();
+    const siblings = (await Chapter.find({ subjectId: subject._id, board: row.board, standard: row.class }).lean()).filter(
+      (item) => String(item.medium).toLowerCase() === medium
+    );
+
+    const twin = siblings.find((item) => item.topics.trim().toLowerCase() === topics.toLowerCase());
+    if (twin) return twin.isDeleted !== true || twin.status === CONTENT_STATUS.DRAFT ? twin : null;
+
+    const chapter = {
+      subjectId: subject._id,
+      topics,
+      medium,
+      standard: row.class,
+      board: row.board,
+      orderNumber: Math.max(0, ...siblings.map((item) => item.orderNumber || 0)) + 1,
+      subTopics: row.isAll ? [] : row.subTopics || [],
+    };
+    chapter.indexPath = buildIndexPath(chapter, subject.subjectName);
+    chapter.topicsLearningOutcomes = chapter.subTopics.map((title) => ({ title, learningOutcomes: [] }));
+
+    return Chapter.create(this.withDraftMetadata(chapter, userId));
+  }
+
   // Existing chapters that could conflict with `chapter` on name or order number,
   // scoped to the same subject.
   async _liveSiblings(chapter) {

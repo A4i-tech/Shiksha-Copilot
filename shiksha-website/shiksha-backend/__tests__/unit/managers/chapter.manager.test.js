@@ -172,6 +172,75 @@ describe("ChapterManager", () => {
     });
   });
 
+  describe("createMissingChapters", () => {
+    const row = { chapterName: "Algebra", board: "CBSE", medium: "English", class: 10, subject: "Mathematics", subTopics: ["Linear equations"] };
+    let Chapter;
+
+    beforeEach(() => {
+      Chapter = require("../../../models/chapter.model");
+      const MasterSubject = require("../../../models/master.subject.model");
+      jest.spyOn(MasterSubject, "find").mockReturnValue({
+        lean: jest.fn().mockResolvedValue([{ _id: "507f1f77bcf86cd799439055", subjectName: "Mathematics", boards: ["CBSE"] }]),
+      });
+      jest.spyOn(Chapter, "find").mockReturnValue({ lean: jest.fn().mockResolvedValue([{ topics: "Other", medium: "english", orderNumber: 4 }]) });
+      jest.spyOn(Chapter, "create").mockImplementation((doc) => Promise.resolve({ ...doc, _id: "new-chapter" }));
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it("creates a draft chapter with the plan's subtopics and the next order number", async () => {
+      const [out] = await manager.createMissingChapters([row], false, "user-1");
+
+      expect(out.chapterId).toBe("new-chapter");
+      expect(out).not.toHaveProperty("chapterName");
+      expect(Chapter.create).toHaveBeenCalledWith(
+        expect.objectContaining({ topics: "Algebra", medium: "english", orderNumber: 5, subTopics: ["Linear equations"], status: "draft", isDeleted: true, createdBy: "user-1" })
+      );
+    });
+
+    it("gives a plan that covers all subtopics a chapter with none", async () => {
+      await manager.createMissingChapters([{ ...row, isAll: true }], false, "user-1");
+
+      expect(Chapter.create).toHaveBeenCalledWith(expect.objectContaining({ subTopics: [] }));
+    });
+
+    it("reuses a chapter of the same name instead of creating one", async () => {
+      Chapter.find.mockReturnValue({ lean: jest.fn().mockResolvedValue([{ _id: "old", topics: "algebra", medium: "English", isDeleted: false }]) });
+
+      const [out] = await manager.createMissingChapters([row], false, "user-1");
+
+      expect(out.chapterId).toBe("old");
+      expect(Chapter.create).not.toHaveBeenCalled();
+    });
+
+    it("does not duplicate a same-name chapter that is under review", async () => {
+      Chapter.find.mockReturnValue({ lean: jest.fn().mockResolvedValue([{ _id: "rev", topics: "Algebra", medium: "english", isDeleted: true, status: "under_review" }]) });
+
+      const [out] = await manager.createMissingChapters([row], false, "user-1");
+
+      expect(Chapter.create).not.toHaveBeenCalled();
+      expect(out.chapterId).toBe("Algebra");
+    });
+
+    it("treats a whitespace-only chapter name as missing", async () => {
+      const [out] = await manager.createMissingChapters([{ ...row, chapterName: "   " }], false, "user-1");
+
+      expect(Chapter.create).not.toHaveBeenCalled();
+      expect(out).not.toHaveProperty("chapterId");
+    });
+
+    it("creates nothing on a dry run or when the subject is unknown", async () => {
+      const [dry] = await manager.createMissingChapters([row], true, "user-1");
+      const [unknown] = await manager.createMissingChapters([{ ...row, subject: "Art" }], false, "user-1");
+
+      expect(Chapter.create).not.toHaveBeenCalled();
+      expect(dry.chapterId).toBe("Algebra");
+      expect(unknown.chapterId).toBe("Algebra");
+    });
+  });
+
   describe("activate (restore)", () => {
     let Chapter;
     const deletedChapter = {

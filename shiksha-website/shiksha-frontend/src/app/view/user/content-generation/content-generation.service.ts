@@ -117,9 +117,15 @@ export class ContentGenerationService extends BaseRestService {
         const templates = res.data;
         const template = templates.length === 1 ? templates[0] : templates.find((item) => /subtopic/i.test(item.workFlowId));
         if (!template) {
+          const label = type.replace('_', ' ');
+          const where = `${board}, ${medium}, class ${standard}, ${subject[0].subjectName}`;
           throw new HttpErrorResponse({
             status: 404,
-            error: { message: `No single ${type.replace('_', ' ')} template matches ${board}, ${medium}, class ${standard}, ${subject[0].subjectName}. Ask an admin to check the templates.` },
+            error: {
+              message: templates.length
+                ? `More than one ${label} layout matches ${where}. Ask an admin to keep one.`
+                : `No ${label} layout is set up for ${where}. Ask an admin to add the layout in Content Management.`,
+            },
           });
         }
         return template;

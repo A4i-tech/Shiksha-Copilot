@@ -353,6 +353,28 @@ describe('ContentEditComponent (curator mode)', () => {
     expect(saveButtons().every((button) => button.disabled)).toBeTrue();
   });
 
+  it('scrolls to a section when its sidebar title is clicked', () => {
+    readyNewPlan();
+    const target = document.getElementById('section-engage')!;
+    const scroll = spyOn(target, 'scrollIntoView');
+
+    (page().querySelector('[data-testid="section-sidebar"] button') as HTMLButtonElement).click();
+
+    expect(scroll).toHaveBeenCalled();
+  });
+
+  it('shows the missing layout message and hides the sections when no template matches', () => {
+    setup('new');
+    spyOn(TestBed.inject(ToastrService), 'error');
+    flushChapter('draft');
+    flushTemplate([]);
+    fixture.detectChanges();
+
+    expect(page().querySelector('[data-testid="template-error"]')!.textContent).toContain('layout is set up for CBSE, english, class 8, Science');
+    expect(page().querySelector('[data-testid="section-engage"]')).toBeNull();
+    expect(page().querySelector('[data-testid="section-sidebar"]')).toBeNull();
+  });
+
   it('sends a new plan with a subtopic back to the selection screen on Cancel', () => {
     readyNewPlan();
 

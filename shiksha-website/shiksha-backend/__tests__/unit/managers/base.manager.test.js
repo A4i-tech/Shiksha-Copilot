@@ -306,7 +306,7 @@ describe("BaseManager", () => {
 
       expect(result.success).toBe(true);
       expect(mockDao.Model.findOneAndUpdate).toHaveBeenCalledWith(
-        { _id: "r1", isDeleted: true, status: "under_review" },
+        { _id: "r1", isDeleted: true, status: { $in: ["under_review"] } },
         { $set: { status: "approved", isDeleted: false } },
         { new: true }
       );

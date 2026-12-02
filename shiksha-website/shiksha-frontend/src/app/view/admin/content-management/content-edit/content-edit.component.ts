@@ -57,6 +57,7 @@ export class ContentEditComponent implements OnInit, OnDestroy {
   subTopic = '';
   private newRecordFields?: NewRecordFields;
   templatePending = false;
+  templateError = '';
 
   /** form value of each field, as the control shows it */
   formValues: { [field: string]: any } = {};
@@ -241,13 +242,21 @@ export class ContentEditComponent implements OnInit, OnDestroy {
         .subscribe({
           next: ({ template, sections }) => {
             this.templatePending = false;
+            this.templateError = '';
             this.formValues[this.sectionsField] = sections;
             if (this.isCreate) this.newRecordFields = this.buildNewRecordFields(chapter, template._id);
           },
-          error: (err: any) =>
-            err instanceof Error ? this.utilityService.showError(err.message) : this.utilityService.handleError(err),
+          error: (err: any) => {
+            if (err instanceof Error) return this.utilityService.showError(err.message);
+            if (err.status === 404) this.templateError = err.error.message;
+            this.utilityService.handleError(err);
+          },
         })
     );
+  }
+
+  scrollToSection(id: string): void {
+    document.getElementById(`section-${id}`)!.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   fieldType(field: ContentField): ContentFieldType {

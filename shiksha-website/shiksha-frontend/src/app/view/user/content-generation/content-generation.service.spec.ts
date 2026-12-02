@@ -59,13 +59,13 @@ describe('ContentGenerationService', () => {
 
     it('fails with a message that names the chapter when none matches', () => {
       const message = ask([]).error.error.message;
-      expect(message).toContain('No single');
+      expect(message).toContain('layout is set up');
       expect(message).toContain('KSEEB, english, class 9, science_1');
     });
 
     it('fails when several templates match and none is a subtopic one', () => {
       const message = ask(templates('a-chapter', 'b-chapter')).error.error.message;
-      expect(message).toContain('No single');
+      expect(message).toContain('More than one');
       expect(message).toContain('science_1');
     });
   });

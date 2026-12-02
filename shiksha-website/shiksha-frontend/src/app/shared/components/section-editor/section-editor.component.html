@@ -1,6 +1,20 @@
-<div *ngIf="section.outputFormat === 'plain_text'" data-testid="editor-plain_text">
-  <textarea rows="3" class="form-control" [(ngModel)]="plainText.content" [ngModelOptions]="{ standalone: true }"></textarea>
+<div class="flex justify-end gap-2 mb-3">
+  <button type="button" class="btn-primary-outline flex gap-2 items-center" data-testid="edit-section" *ngIf="!editing" (click)="editing = true">
+    <img class="w-4" src="assets/icons/edit-pen.svg" alt="" />
+    {{ 'Edit' | translate }}
+  </button>
+  <button type="button" class="btn-primary flex gap-2 items-center" data-testid="save-section" *ngIf="editing" (click)="editing = false">
+    <img class="w-4 brightness-0 invert" src="assets/icons/save.svg" alt="" />
+    {{ 'Save' | translate }}
+  </button>
 </div>
+
+<div *ngIf="section.outputFormat === 'plain_text'" data-testid="editor-plain_text">
+  <app-rich-text-editor *ngIf="editing" [value]="plainText.content" (valueChange)="plainText.content = $event"></app-rich-text-editor>
+  <div *ngIf="!editing" class="prose max-w-none" data-testid="plain-text-view" [innerHTML]="renderedPlainText"></div>
+</div>
+
+<fieldset [disabled]="!editing" class="contents border-0 p-0 m-0">
 
 <div *ngIf="section.outputFormat === 'json_5E_checklist'" class="space-y-3" data-testid="editor-json_5E_checklist">
   <div *ngFor="let phase of phases" class="space-y-3 pl-3 border-l-2 border-content-30">
@@ -98,3 +112,4 @@
     {{ 'Add another' | translate }}
   </button>
 </div>
+</fieldset>

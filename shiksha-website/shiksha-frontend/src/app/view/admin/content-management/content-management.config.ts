@@ -98,8 +98,17 @@ export const ANSWER_TYPE_OPTIONS: ContentSelectOption[] = [
   { value: 'GRAMMAR_EDITING', label: 'Grammar: Identify and correct the error' },
 ];
 
+const NEW_CHAPTER_NAME_FIELD: ContentField = {
+  field: 'chapterName',
+  label: 'New chapter name',
+  type: 'text',
+  createOnly: true,
+  placeholder: 'Only if the chapter is not in the list',
+  hint: 'Pick a chapter, or type a name to create it. Board, medium, class and subject are needed to create it.',
+};
+
 export const CURATOR_HIDDEN_FIELDS = [
-  'chapterId', 'chapter', 'class', 'board', 'medium', 'subject',
+  'chapterId', 'chapterName', 'chapter', 'class', 'board', 'medium', 'subject',
   'name', 'lessonName', 'subTopics', 'isAll',
   'instructionSet', 'checkList', 'documents', 'interactOutput', 'extractedResources', 'additionalResources',
 ];
@@ -236,8 +245,8 @@ export const CONTENT_ENTITIES: ContentEntityConfig[] = [
         label: 'Chapter',
         type: 'chapter-select',
         createOnly: true,
-        requiredOnCreate: true,
       },
+      NEW_CHAPTER_NAME_FIELD,
       { field: 'name', label: 'Name', type: 'text', requiredOnCreate: true, placeholder: 'Enter name' },
       { field: 'class', label: 'Class', type: 'number', requiredOnCreate: true, placeholder: 'Enter class, e.g. 8' },
       { field: 'board', label: 'Board', type: 'select', options: BOARD_OPTIONS, requiredOnCreate: true },
@@ -282,8 +291,8 @@ export const CONTENT_ENTITIES: ContentEntityConfig[] = [
         label: 'Chapter',
         type: 'chapter-select',
         createOnly: true,
-        requiredOnCreate: true,
       },
+      NEW_CHAPTER_NAME_FIELD,
       { field: 'lessonName', label: 'Name', type: 'text', requiredOnCreate: true, placeholder: 'Enter name' },
       { field: 'class', label: 'Class', type: 'number', placeholder: 'Enter class, e.g. 8' },
       { field: 'board', label: 'Board', type: 'select', options: BOARD_OPTIONS },
