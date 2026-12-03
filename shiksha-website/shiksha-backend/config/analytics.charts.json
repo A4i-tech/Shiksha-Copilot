@@ -13,5 +13,9 @@
   {"key": "ai_action_type_breakdown", "restricted": true, "sliceName": "AI Action Type Breakdown", "description": "See the AI Action Type Breakdown chart on the leaders dashboard. Needs analytics.view."},
   {"key": "ai_feature_usage_over_time", "restricted": true, "sliceName": "AI Feature Usage Over Time", "description": "See the AI Feature Usage Over Time chart on the leaders dashboard. Needs analytics.view."},
   {"key": "module_adoption", "restricted": true, "sliceName": "Module Adoption — Which Teachers Use What", "description": "See the Module Adoption — Which Teachers Use What chart on the leaders dashboard. Needs analytics.view."},
-  {"key": "lesson_plans_by_district_map", "sliceName": "Lesson/Period Plans by Region", "description": "See the Lesson/Period Plans by Region chart on the leaders dashboard. Needs analytics.view."}
+  {"key": "lesson_plans_by_district_map", "sliceName": "Lesson/Period Plans by Region", "description": "See the Lesson/Period Plans by Region chart on the leaders dashboard. Needs analytics.view."},
+  {"key": "document_count", "sliceName": "Document count", "description": "See the Document count chart on the leaders dashboard. Needs analytics.view."},
+  {"key": "documents_by_school", "sliceName": "Documents by School", "description": "See the Documents by School chart on the leaders dashboard. Needs analytics.view."},
+  {"key": "lesson_plans_by_geography", "sliceName": "Lesson/Period Plans by Districts/Mandals/Blocks", "description": "See the Lesson/Period Plans by Districts/Mandals/Blocks chart on the leaders dashboard. Needs analytics.view."},
+  {"key": "content_feedback", "restricted": true, "sliceName": "Feedback on content generated", "description": "See the Feedback on content generated chart on the leaders dashboard. Needs analytics.view."}
 ]
