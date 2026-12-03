@@ -26,12 +26,17 @@ const classSchema = Joi.object({
 	class: Joi.number().required(),
 	board: Joi.string().required(),
 	medium: Joi.string().required(),
-	section: Joi.string().optional(),
+	section: Joi.string().trim().uppercase().pattern(/^[A-Z0-9]{1,3}$/),
 	subject: Joi.string().required(),
 	sem: Joi.number().required(),
 	name: Joi.string().required(),
 	boysStrength: Joi.number().integer().min(0),
 	girlsStrength: Joi.number().integer().min(0),
+	room: Joi.object({
+		projector: Joi.boolean(),
+		ifpPanel: Joi.boolean(),
+		power: Joi.string().valid("reliable", "intermittent", "none", "unknown"),
+	}).allow(null),
 });
 
 const teacherProfileSchema = Joi.object({
