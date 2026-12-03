@@ -36,6 +36,21 @@ const classSchema = new mongoose.Schema({
   },
   boysStrength: { type: Number, min: 0 },
   girlsStrength: { type: Number, min: 0 },
+  section: {
+    type: String,
+    trim: true,
+    uppercase: true,
+    match: /^[A-Z0-9]{1,3}$/,
+    default: "A",
+  },
+  room: {
+    projector: Boolean,
+    ifpPanel: Boolean,
+    power: {
+      type: String,
+      enum: ["reliable", "intermittent", "none", "unknown"],
+    },
+  },
 });
 
 const identitySchema = new mongoose.Schema({
@@ -68,6 +83,19 @@ const teacherProfileSchema = new mongoose.Schema({
   classes: {
     type: [classSchema],
   },
+  timetable: {
+    type: [new mongoose.Schema({
+      dayOfWeek: { type: Number, min: 1, max: 7, required: true },
+      period: { type: Number, min: 1, max: 12, required: true },
+      fromTime: { type: String, required: true },
+      toTime: { type: String, required: true },
+      class: { type: Number, required: true },
+      section: { type: String, required: true },
+      subject: { type: String, required: true },
+    }, { _id: false })],
+  },
+  timetableSource: { type: String, enum: ["teacher", "photo", "seed"] },
+  timetableUpdatedAt: { type: Date },
 }, { _id: false });
 
 const adminProfileSchema = new mongoose.Schema({

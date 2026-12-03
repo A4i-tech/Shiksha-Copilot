@@ -33,6 +33,13 @@ router.get(
 );
 
 router.get(
+	"/schedule/now",
+	isAuthenticated,
+	requirePermission("schedule.view"),
+	asyncMiddleware(scheduleController.getNow.bind(scheduleController))
+);
+
+router.get(
 	"/schedule/:id",
 	isAuthenticated,
 	requirePermission("schedule.view"),
@@ -41,8 +48,8 @@ router.get(
 
 router.put(
 	"/schedule/update",
-	validateScheduleUpdate,
 	isAuthenticated,
+	validateScheduleUpdate,
 	requirePermission("schedule.edit"),
 	asyncMiddleware(scheduleController.update.bind(scheduleController))
 );

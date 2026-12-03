@@ -149,7 +149,9 @@ class UserAggregation {
               board: "$profiles.teacher.classes.board",
               class: "$profiles.teacher.classes.class",
               medium: "$profiles.teacher.classes.medium",
+              section: { $ifNull: ["$profiles.teacher.classes.section", "A"] },
             },
+            room: { $first: "$profiles.teacher.classes.room" },
             subjects: {
               $push: {
                 subjectName: "$profiles.teacher.classes.subject",
@@ -166,6 +168,8 @@ class UserAggregation {
             board: "$_id.board",
             class: "$_id.class",
             medium: "$_id.medium",
+            section: "$_id.section",
+            room: 1,
             subjects: 1,
             boysStrength: 1,
             girlsStrength: 1,
