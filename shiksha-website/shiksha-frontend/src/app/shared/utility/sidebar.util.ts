@@ -18,6 +18,7 @@ export const menuItem = [
   getMenuItems('Audit Log', '/audit-log', 'audit-log-light.svg', 'audit-log.svg', 'audit-log', ['audit.view']),
   getMenuItems('Help', '/help', 'help-light.svg', 'help.svg', 'help', ['help.view']),
   getMenuItems('FAQ', '/faq', 'faq-light.svg', 'faq.svg', 'faq', ['help.view']),
+  { ...getMenuItems('Agentic Journey', '', 'chatbot.svg', 'chatbot-light.svg', 'agentic-journey', ['agentic.journey.use']), external: true },
 ];
 
 function getMenuItems(text: string, route: string, darkIcon: string, lightIcon: string, match: string, permission: string[]) {

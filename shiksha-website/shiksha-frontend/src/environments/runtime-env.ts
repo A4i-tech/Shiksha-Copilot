@@ -8,3 +8,5 @@ export const runtimeEnv = {
   apiUrl: requireEnv('apiUrl'),
   turnstileSiteKey: requireEnv('turnstileSiteKey'),
 };
+
+export const journeyUrl: string = window.env?.journeyUrl ?? '';

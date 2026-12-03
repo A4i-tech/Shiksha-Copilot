@@ -21,6 +21,18 @@
 
       <div>
         <ng-container *ngFor="let menuItem of menuItems">
+          <ng-container *ngIf="menuItem.external; else internalItem">
+            <button
+              type="button"
+              *ngIf="journeyUrl && utilitService.hasPermission(menuItem.permission)"
+              class="mt-1 flex w-full text-shade items-center rounded-md px-3 py-4 duration-300 cursor-pointer menu-item focus:outline-none focus:ring-2 focus:ring-primary-100"
+              (click)="openJourney()"
+            >
+              <img class="menu-icon w-5" [src]="menuItem.darkIcon" alt="" />
+              <span class="text-sm ml-2">{{ menuItem.text | translate }}</span>
+            </button>
+          </ng-container>
+          <ng-template #internalItem>
           <a
             *ngIf="utilitService.hasPermission(menuItem.permission)"
             class="mt-1 flex text-shade items-center rounded-md px-3 py-4 duration-300 cursor-pointer menu-item focus:outline-none focus:ring-2 focus:ring-primary-100"
@@ -41,6 +53,7 @@
             />
             <span class="text-sm ml-2">{{ menuItem.text | translate }}</span>
           </a>
+          </ng-template>
         </ng-container>
       </div>
     </div>

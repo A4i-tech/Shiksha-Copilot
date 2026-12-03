@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import { UtilityService } from 'src/app/core/services/utility.service';
 import { MenuItem } from 'src/app/shared/interfaces/menu.interface';
 import { menuItem } from 'src/app/shared/utility/sidebar.util';
+import { journeyUrl } from 'src/environments/runtime-env';
 import { SidebarService } from './sidebar.service';
 
 @Component({
@@ -12,7 +13,8 @@ import { SidebarService } from './sidebar.service';
 })
 export class SidebarComponent {
   isSidebarOpen: boolean = false;
-  menuItems: MenuItem[] = menuItem;
+  menuItems: (MenuItem & { external?: boolean })[] = menuItem;
+  journeyUrl = journeyUrl;
   
   /**
    * Class constructor
@@ -32,6 +34,10 @@ export class SidebarComponent {
     event?.stopPropagation();
     this.sidebarService.sidebarOpen.set(false);
     this.sidebarService.headerOptionShow.set(false);
+  }
+
+  openJourney() {
+    window.open(this.journeyUrl, '_blank', 'noopener');
   }
 
   /**
