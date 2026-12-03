@@ -15,7 +15,7 @@ function resolveDashboard(grantedKeys, boards) {
   const covered = new Set(board.chartKeys);
   const missing = grantedKeys.filter((key) => !covered.has(key));
   if (missing.length) console.warn(`Dashboard board ${board.boardKey} lacks granted charts: ${missing.join(", ")}. Add a board that holds them.`);
-  return { desktopUuid: board.desktopUuid, mobileUuid: board.mobileUuid || null };
+  return { desktopUuid: board.desktopUuid, mobileUuid: board.mobileUuid || null, chartKeys: board.chartKeys };
 }
 
 function buildScope(grants) {
