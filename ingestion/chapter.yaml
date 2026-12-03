@@ -215,7 +215,7 @@ steps:
         - expr: '([ .topic_groups[].topics[] ] - [ .topics[].title ]) | unique | length == 0'
           feedback: "Unknown topics in topic_groups"
         - expr: '([ .topics[].title ] - [ .topic_groups[].topics[] ]) | unique | length == 0'
-          feedback: "Topics missing from topic_groups: ${([ .topics[].title ] - [ .topic_groups[].topics[] ]) | unique}"
+          feedback: "Topics missing from topic_groups"
       schema:
         type: object
         properties:
@@ -263,6 +263,8 @@ steps:
     description: Build Shiksha JSON
     config:
       value: |
+        . as $root
+        | (
         .metadata.shiksha_chapter as $m
         | .items
         | sort_by(.metadata.record.no)
@@ -306,4 +308,6 @@ steps:
                 preferred_mot: ""
               }
           )
-      path: ".metadata.shiksha"
+        ) as $out
+        | $root
+        | .metadata.shiksha = $out
