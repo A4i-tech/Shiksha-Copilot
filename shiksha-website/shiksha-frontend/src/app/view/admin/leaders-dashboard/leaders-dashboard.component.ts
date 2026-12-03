@@ -28,6 +28,17 @@ export class LeadersDashboardComponent implements OnInit, OnDestroy {
   drillLoading = false;
   drillError = '';
 
+  // "Telangana / Vikarabad / Vikarabad / ZPHS THORMAMIDI: Name (Role)". Both parts come from the backend, from the same data scope
+  // that limits the charts, so the header always matches what the viewer sees.
+  get viewerLabel(): string {
+    const viewer = this.supersetService.viewer;
+    if (!viewer) return '';
+    const areas = viewer.areas.join('  |  ');
+    const roles = viewer.roles.join(', ');
+    const who = [viewer.name, roles && `(${roles})`].filter(Boolean).join(' ');
+    return [areas, who].filter(Boolean).join(': ');
+  }
+
   get syncTimeAgo(): string {
     if (!this.lastSyncAt) return '';
     const mins = Math.floor((Date.now() - this.lastSyncAt.getTime()) / 60_000);

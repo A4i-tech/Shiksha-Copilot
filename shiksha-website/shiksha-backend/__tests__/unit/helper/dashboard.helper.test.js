@@ -14,7 +14,7 @@ describe("resolveDashboard", () => {
   afterEach(() => jest.restoreAllMocks());
 
   it("picks the board that exactly matches the grants", () => {
-    expect(resolveDashboard(["a", "b"], [board("x", ["a", "b"]), board("y", ["a"])])).toEqual({ desktopUuid: "x", mobileUuid: null });
+    expect(resolveDashboard(["a", "b"], [board("x", ["a", "b"]), board("y", ["a"])])).toEqual({ desktopUuid: "x", mobileUuid: null, chartKeys: ["a", "b"] });
     expect(console.warn).not.toHaveBeenCalled();
   });
 
