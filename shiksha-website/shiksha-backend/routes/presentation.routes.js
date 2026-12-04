@@ -1,4 +1,5 @@
 const crypto = require("crypto");
+const { posix } = require("path");
 const express = require("express");
 const router = express.Router();
 const { isAuthenticated } = require("../middlewares/auth.js");
@@ -13,7 +14,7 @@ const createPresentationProxy = target => createProxyMiddleware({
 	timeout: 310_000,
 	on: {
 		proxyReq: (proxyReq, req, res) => {
-			if (proxyReq.method === "POST" && !hasPermission(req.permissions, "presentation.generate.arbitrary")) {
+			if (!["GET", "HEAD"].includes(proxyReq.method) && !hasPermission(req.permissions, "presentation.generate.arbitrary")) {
 				res.statusCode = 403;
 				res.end("Forbidden");
 				proxyReq.destroy();
@@ -47,7 +48,7 @@ router.post("/presentation/events/token",
 		const iv = crypto.randomBytes(12);
 		const cipher = crypto.createCipheriv("aes-256-gcm", RUNTIME_TOKEN_SECRET, iv);
 		const encrypted = Buffer.concat([cipher.update(JSON.stringify({path, exp: Date.now() + 60_000}), "utf8"), cipher.final()]);
-		res.send(Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString("base64url"));
+		res.type("text/plain").send(Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString("base64url"));
 	},
 );
 router.get(
@@ -55,12 +56,18 @@ router.get(
 	(req, res, next) => {
 		// decrypt token to get path
 		const raw = Buffer.from(req.params.token, "base64url");
-		const iv = raw.subarray(0, 12);
-		const tag = raw.subarray(12, 28);
-		const encrypted = raw.subarray(28);
-		const decipher = crypto.createDecipheriv("aes-256-gcm", RUNTIME_TOKEN_SECRET, iv);
-		decipher.setAuthTag(tag);
-		const {path, exp} = JSON.parse(Buffer.concat([decipher.update(encrypted), decipher.final()]).toString("utf8"));
+
+		let path, exp;
+		try {
+			const iv = raw.subarray(0, 12);
+			const tag = raw.subarray(12, 28);
+			const encrypted = raw.subarray(28);
+			const decipher = crypto.createDecipheriv("aes-256-gcm", RUNTIME_TOKEN_SECRET, iv, { authTagLength: 16 });
+			decipher.setAuthTag(tag);
+			({path, exp} = JSON.parse(Buffer.concat([decipher.update(encrypted), decipher.final()]).toString("utf8")));
+		} catch {
+			return res.sendStatus(400);
+		}
 		if (Date.now() > exp) return res.sendStatus(410);
 
 		req.url = path;
@@ -68,6 +75,17 @@ router.get(
 	},
 	createPresentationProxy(process.env.LLM_API_BASE_URL)
 );
+// Upstream decodes paths, so guard the decoded path
+router.use("/presentation", (req, res, next) => {
+	let path;
+	try {
+		path = posix.normalize(decodeURIComponent(req.path));
+	} catch {
+		return res.status(400).send("Invalid URL encoding in the request path. Fix the path and try again.");
+	}
+	if (/^\/events(\/|$)/i.test(path)) return res.sendStatus(404);
+	next();
+});
 router.use(
 	"/presentation",
 	isAuthenticated,
