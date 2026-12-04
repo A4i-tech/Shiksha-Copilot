@@ -1,5 +1,5 @@
 import { CommonModule } from '@angular/common';
-import { AfterViewInit, Component, EventEmitter, forwardRef, Input, Output, ViewChild } from '@angular/core';
+import { AfterViewChecked, AfterViewInit, Component, EventEmitter, forwardRef, Input, Output, ViewChild } from '@angular/core';
 import { ControlValueAccessor, FormControl, NG_VALUE_ACCESSOR, ReactiveFormsModule } from '@angular/forms';
 import { NgSelectComponent, NgSelectModule } from '@ng-select/ng-select';
 import { TranslateModule } from '@ngx-translate/core';
@@ -13,7 +13,7 @@ import { DropDownConfig, DropdownValue } from '../../interfaces/dropdown.interfa
   styleUrls: ['./dropdown.component.scss'],
   providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => DropdownComponent), multi: true }],
 })
-export class DropdownComponent implements AfterViewInit, ControlValueAccessor {
+export class DropdownComponent implements AfterViewInit, AfterViewChecked, ControlValueAccessor {
   private static nextId = 0;
   readonly inputId = `dropdown-${DropdownComponent.nextId++}`;
   private readonly internalControl = new FormControl<DropdownValue | DropdownValue[] | null>(null);
@@ -33,6 +33,21 @@ export class DropdownComponent implements AfterViewInit, ControlValueAccessor {
 
   ngAfterViewInit(): void {
     this.select.searchInput.nativeElement.autocomplete = 'new-password';
+  }
+
+  // The error must be described on the inner input, the element that takes focus, so VoiceOver reads it.
+  ngAfterViewChecked(): void {
+    const input: HTMLInputElement | undefined = this.select?.searchInput?.nativeElement;
+    if (!input) return;
+    const invalid = this.submitted && this.control.invalid;
+    this.setAttr(input, 'aria-invalid', invalid ? 'true' : null);
+    this.setAttr(input, 'aria-describedby', invalid ? `${this.inputId}-error` : null);
+  }
+
+  private setAttr(el: HTMLElement, name: string, value: string | null): void {
+    if (el.getAttribute(name) === value) return;
+    if (value === null) el.removeAttribute(name);
+    else el.setAttribute(name, value);
   }
 
   get control(): FormControl { return this.dropDownCtrl ?? this.internalControl; }

@@ -504,6 +504,7 @@
   "You have unsaved changes. Do you want to save them as a draft before leaving?": "You have unsaved changes. Do you want to save them as a draft before leaving?",
   "Activate Teacher": "Activate Teacher",
   "Learning Outcomes cannot be empty": "Learning Outcomes cannot be empty",
+  "This sub-topic has no learning outcomes. Choose another sub-topic.": "This sub-topic has no learning outcomes. Choose another sub-topic.",
   "Reset": "Reset",
   "Regenerate Lesson Plan": [
     {
