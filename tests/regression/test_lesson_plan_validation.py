@@ -7,13 +7,18 @@ BASE_URL = os.getenv("FRONTEND_URL")
 # The phone width named in the acceptance criteria of #786.
 MOBILE_VIEWPORT = {"width": 360, "height": 800}
 
+# Names set in the templates as fixed English attributes (not translated), so they are stable in every language.
+OPEN_MENU = "Open navigation menu"
+CLOSE_MENU = "Close navigation menu"
+
 
 def test_lp_incomplete_submit_shows_first_problem_on_mobile(logged_in_page, step):
     """
     Regression #786: an incomplete Lesson Plan submit at 360px must bring the first
     problem into view and focus, with its error message linked for screen readers.
     The teacher's single board/medium/class may be filled in automatically, so the
-    test does not assume which field comes first; it checks the focused one.
+    test does not assume which field comes first, and it reads no message text, so
+    it passes in any app language.
     """
     page = logged_in_page
     page.set_viewport_size(MOBILE_VIEWPORT)
@@ -27,35 +32,74 @@ def test_lp_incomplete_submit_shows_first_problem_on_mobile(logged_in_page, step
         expect(submit).to_be_enabled()
         submit.click()
 
+    focused = page.locator(":focus")
     with step("Focus moved to an invalid field that is in view"):
-        focused = page.locator("ng-select input:focus")
-        expect(focused).to_have_count(1)
-        expect(focused).to_be_in_viewport()
         expect(focused).to_have_attribute("aria-invalid", "true")
+        expect(focused).to_be_in_viewport()
 
-    with step("The field's error message is shown and linked to it"):
+    with step("It is the first invalid field on the page, and more than one field is invalid"):
+        order = page.evaluate(
+            """() => { const invalid = [...document.querySelectorAll('form [aria-invalid="true"]')];
+                       return { count: invalid.length, focusedIndex: invalid.indexOf(document.activeElement) }; }"""
+        )
+        assert order["focusedIndex"] == 0, order
+        assert order["count"] >= 2, order
+
+    with step("The field is labelled, and its error message is shown and linked to it"):
+        field_id = focused.get_attribute("id")
+        expect(page.locator(f"label[for='{field_id}']")).to_have_count(1)
         error_id = focused.get_attribute("aria-describedby")
         assert error_id, "focused field has no aria-describedby"
         error = page.locator(f"#{error_id}")
         expect(error).to_be_visible()
-        expect(error).to_contain_text("is required")
+        expect(error).not_to_have_text("")
 
 
-def test_drawer_close_button_on_mobile(logged_in_page, step):
-    """Regression #786: the drawer close control is a named button that works from the keyboard."""
+def test_drawer_keyboard_focus_on_mobile(logged_in_page, step):
+    """
+    Regression #786: with the real keyboard, the drawer opens and closes with Enter and Space,
+    focus moves into it on open and back to the menu button on close, and a closed drawer
+    cannot be reached with Tab.
+    """
     page = logged_in_page
     page.set_viewport_size(MOBILE_VIEWPORT)
+    opener = page.get_by_role("button", name=OPEN_MENU)
+    close = page.get_by_role("button", name=CLOSE_MENU)
+    drawer = page.locator("#main-navigation")
 
-    with step("Open the navigation drawer"):
+    with step("Load a page with the drawer closed"):
         page.goto(f"{BASE_URL}/#/content-generation")
         page.wait_for_load_state("networkidle")
-        page.get_by_role("button", name="Open navigation menu").click()
+        expect(close).to_be_hidden()
 
-    close = page.get_by_role("button", name="Close navigation menu")
-    with step("Close it with the keyboard"):
-        expect(close).to_be_visible()
-        close.focus()
+    with step("Enter on the menu button opens the drawer and focuses its close button"):
+        opener.focus()
         page.keyboard.press("Enter")
+        expect(opener).to_have_attribute("aria-expanded", "true")
+        expect(close).to_be_focused()
 
-    with step("The drawer is closed"):
-        expect(page.locator("nav.sidebar.hide")).to_have_count(1)
+    with step("Tab moves into the drawer's links"):
+        page.keyboard.press("Tab")
+        assert page.evaluate("document.getElementById('main-navigation').contains(document.activeElement)")
+        page.keyboard.press("Shift+Tab")
+        expect(close).to_be_focused()
+
+    with step("Enter on the close button closes the drawer and returns focus to the menu button"):
+        page.keyboard.press("Enter")
+        expect(close).to_be_hidden()
+        expect(opener).to_be_focused()
+        expect(opener).to_have_attribute("aria-expanded", "false")
+
+    with step("Space opens it again, and Space on the close button closes it"):
+        page.keyboard.press("Space")
+        expect(close).to_be_focused()
+        page.keyboard.press("Space")
+        expect(close).to_be_hidden()
+        expect(opener).to_be_focused()
+
+    with step("Tab after closing does not reach the hidden drawer"):
+        for _ in range(3):
+            page.keyboard.press("Tab")
+            in_drawer = page.evaluate("document.getElementById('main-navigation').contains(document.activeElement)")
+            assert not in_drawer, "focus reached a link in the closed drawer"
+        expect(drawer).to_be_hidden()

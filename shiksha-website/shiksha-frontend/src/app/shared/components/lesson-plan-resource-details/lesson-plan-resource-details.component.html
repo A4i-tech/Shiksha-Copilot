@@ -114,7 +114,7 @@
 									<li >{{'You cannot change the Learning Outcomes after a Lesson Plan is created' | translate}}.</li>
 							</ul>
 					</div>
-					<div class="border text-content rounded my-5 p-6 bg-white" *ngIf="learningOutcomes">
+					<div class="border text-content rounded my-5 p-6 bg-white" *ngIf="learningOutcomes?.length">
 								  <div class="learning-outcomes-section">
 									<div class="h-60 overflow-y-auto" [ngClass]="getLessonType()?.type === 'plan' ? 'border p-4':''" *ngIf="!isEditable">
 										<ul class="space-y-2 text-content pl-3 text-sm">

@@ -1,4 +1,4 @@
-import { Component,effect } from '@angular/core';
+import { Component, ElementRef, ViewChild, effect } from '@angular/core';
 import { Router } from '@angular/router';
 import { UtilityService } from 'src/app/core/services/utility.service';
 import { MenuItem } from 'src/app/shared/interfaces/menu.interface';
@@ -13,7 +13,9 @@ import { SidebarService } from './sidebar.service';
 export class SidebarComponent {
   isSidebarOpen: boolean = false;
   menuItems: MenuItem[] = menuItem;
-  
+  @ViewChild('drawer') drawer?: ElementRef<HTMLElement>;
+  @ViewChild('closeButton') closeButton?: ElementRef<HTMLButtonElement>;
+
   /**
    * Class constructor
    * @param router Router
@@ -25,7 +27,20 @@ export class SidebarComponent {
     public utilitService: UtilityService,
     public sidebarService: SidebarService
   ) {
-    effect(() => this.isSidebarOpen = this.sidebarService.sidebarOpen());
+    effect(() => {
+      const open = this.sidebarService.sidebarOpen();
+      if (open === this.isSidebarOpen) return;
+      this.isSidebarOpen = open;
+      // Wait for the drawer's show/hide classes to render before moving focus.
+      setTimeout(() => (open ? this.closeButton?.nativeElement.focus() : this.restoreFocus()));
+    });
+  }
+
+  /** Focus left inside a closing drawer would sit on a hidden element, so it goes back to the menu button. */
+  private restoreFocus(): void {
+    const active = document.activeElement;
+    const lost = !active || active === document.body || !!this.drawer?.nativeElement.contains(active);
+    if (lost) this.sidebarService.opener?.focus();
   }
 
   closeSidebar(event: MouseEvent) {

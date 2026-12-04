@@ -487,6 +487,11 @@ export class LessonPlanResourceDetailsComponent implements OnInit, OnDestroy {
     }
   }
 
+  /** The API may send learning outcomes as a list, '', null or not at all; the rest of the form needs a list. */
+  private outcomeList(outcomes: unknown): string[] {
+    return Array.isArray(outcomes) ? outcomes : [];
+  }
+
   getFormatedSubtopics(rawOptions: any[]) {
     let formatedObj: {
       label: any;
@@ -501,7 +506,7 @@ export class LessonPlanResourceDetailsComponent implements OnInit, OnDestroy {
         obj = {
           label: 'All Sub-Topics',
           value: ele._id,
-          learningOutcomes: ele?.learningOutcomes ? ele?.learningOutcomes : '',
+          learningOutcomes: this.outcomeList(ele?.learningOutcomes),
           isAll: ele.isAll,
           subTopics: ele.subTopics,
         };
@@ -510,7 +515,7 @@ export class LessonPlanResourceDetailsComponent implements OnInit, OnDestroy {
         obj = {
           label: ele.subTopics.join(' | '),
           value: ele._id,
-          learningOutcomes: ele?.learningOutcomes ? ele?.learningOutcomes : '',
+          learningOutcomes: this.outcomeList(ele?.learningOutcomes),
           isAll: ele.isAll,
           subTopics: ele.subTopics,
         };

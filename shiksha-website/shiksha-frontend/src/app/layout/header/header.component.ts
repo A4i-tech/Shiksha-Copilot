@@ -55,8 +55,8 @@ export class HeaderComponent implements OnInit, OnDestroy {
     }
   }
 
-  openSidebar() {
-    this.sidebarService.sidebarOpen.set(true);
+  openSidebar(opener: HTMLElement) {
+    this.sidebarService.openFrom(opener);
   }
 
   openModalForLogoutConfirm(){
