@@ -16,6 +16,13 @@ jest.mock('../../../dao/dashboard.config.dao.js', () => class {
   findAllBoards() { return Promise.resolve(global.testBoards); }
 });
 jest.mock('../../../helper/permission.helper.js', () => ({ getPermission: jest.fn() }));
+jest.mock('../../../dao/school.dao.js', () => class {
+  getPlacesByIds() { return Promise.resolve(global.testSchools || {}); }
+});
+jest.mock('../../../helper/dashboard.viewer.js', () => ({
+  schoolIdsOf: jest.fn(() => []),
+  describeViewer: jest.fn(() => ({ roles: ['Role X'], areas: ['Area X'] })),
+}));
 jest.mock('../../../helper/superset.helper.js', () => ({
   getSupersetAuth: jest.fn(),
   resetSupersetAuth: jest.fn(),
@@ -39,6 +46,7 @@ describe('superset routes', () => {
   let axios;
   let helper;
   let boardsHelper;
+  let viewerHelper;
   let getPermission;
   let AuditLog;
   let app;
@@ -58,6 +66,8 @@ describe('superset routes', () => {
     axios = require('axios');
     helper = require('../../../helper/superset.helper.js');
     boardsHelper = require('../../../helper/dashboard.boards.js');
+    viewerHelper = require('../../../helper/dashboard.viewer.js');
+    delete global.testSchools;
     AuditLog = require('../../../models/audit.log.model.js');
     ({ getPermission } = require('../../../helper/permission.helper.js'));
     helper.getSupersetAuth.mockResolvedValue({ accessToken: 't', csrfToken: 'c', cookieHeader: 'k' });
@@ -132,6 +142,52 @@ describe('superset routes', () => {
       expect(res.status).toBe(200);
       expect(res.body).toMatchObject({ token: 'guest-token-1', dashboardUuid: 'full-d', mobileDashboardUuid: 'full-m' });
       expect(resourceIds()).toEqual(['full-d', 'full-m']);
+    });
+
+    it('returns the viewer header, built from the user and the chart keys of the board that is shown', async () => {
+      getPermission.mockReturnValue([{ scopeType: 'GLOBAL' }]);
+      axios.post.mockResolvedValue({ data: { token: 'guest-token-1' } });
+
+      const res = await request(app).post('/api/superset/guest-token');
+
+      expect(res.body.viewer).toEqual({ name: 'Test Leader', roles: ['Role X'], areas: ['Area X'] });
+      expect(viewerHelper.describeViewer).toHaveBeenCalledWith(undefined, ['a', 'b', 'c'], {});
+    });
+
+    it('passes the field board chart keys to the viewer header when the user holds one chart', async () => {
+      global.testPermissions = charts('a');
+      getPermission.mockReturnValue([{ scopeType: 'GLOBAL' }]);
+      axios.post.mockResolvedValue({ data: { token: 'guest-token-1' } });
+
+      await request(app).post('/api/superset/guest-token');
+
+      expect(viewerHelper.describeViewer).toHaveBeenCalledWith(undefined, ['a'], {});
+    });
+
+    it('loads the names of the schools the user is bound to for the header', async () => {
+      global.testSchools = { s1: { name: 'ZPHS THORMAMIDI', state: 'Telangana', district: 'Vikarabad', block: 'Vikarabad' } };
+      viewerHelper.schoolIdsOf.mockReturnValue(['s1']);
+      getPermission.mockReturnValue([{ scopeType: 'GLOBAL' }]);
+      axios.post.mockResolvedValue({ data: { token: 'guest-token-1' } });
+
+      await request(app).post('/api/superset/guest-token');
+
+      expect(viewerHelper.describeViewer).toHaveBeenCalledWith(undefined, ['a', 'b', 'c'], global.testSchools);
+    });
+
+    it('still returns the token, with no viewer, when the header cannot be built', async () => {
+      const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      viewerHelper.describeViewer.mockImplementation(() => { throw new Error('school lookup failed'); });
+      getPermission.mockReturnValue([{ scopeType: 'GLOBAL' }]);
+      axios.post.mockResolvedValue({ data: { token: 'guest-token-1' } });
+
+      const res = await request(app).post('/api/superset/guest-token');
+
+      expect(res.status).toBe(200);
+      expect(res.body.token).toBe('guest-token-1');
+      expect(res.body.viewer).toBeNull();
+      expect(warnSpy).toHaveBeenCalledWith('[superset] dashboard header not built:', 'school lookup failed');
+      warnSpy.mockRestore();
     });
 
     it('syncs the boards once more when none holds the charts, then uses the new board', async () => {

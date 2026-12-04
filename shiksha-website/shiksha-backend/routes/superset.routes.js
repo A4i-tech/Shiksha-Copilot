@@ -6,7 +6,9 @@ const { getPermission } = require("../helper/permission.helper.js");
 const { getSupersetAuth, resetSupersetAuth, runAnalyticsSql } = require("../helper/superset.helper.js");
 const AuditLog = require("../models/audit.log.model.js");
 const DashboardConfigDao = require("../dao/dashboard.config.dao.js");
+const SchoolDao = require("../dao/school.dao.js");
 const { grantedChartKeys, resolveDashboard, buildScope } = require("../helper/dashboard.helper.js");
+const { describeViewer, schoolIdsOf } = require("../helper/dashboard.viewer.js");
 const { refreshBoards } = require("../helper/dashboard.sync.js");
 const { saveBoard, chartsMismatch, undelegatable } = require("../helper/dashboard.boards.js");
 const { validateBoardSave } = require("../validations/dashboard.validation.js");
@@ -16,8 +18,21 @@ const SUPERSET_ADMIN_USERNAME = process.env.SUPERSET_ADMIN_USERNAME;
 const SUPERSET_ADMIN_PASSWORD = process.env.SUPERSET_ADMIN_PASSWORD;
 
 const dashboardConfigDao = new DashboardConfigDao();
+const schoolDao = new SchoolDao();
 
 const AXIOS_TIMEOUT_MS = 10_000;
+
+// Name, areas and roles shown in the header of the dashboard. The header is a convenience, so a failure here must not stop the dashboard.
+async function dashboardViewer(user, boardChartKeys) {
+  try {
+    const schoolIds = schoolIdsOf(user.roles);
+    const schools = schoolIds.length ? await schoolDao.getPlacesByIds(schoolIds) : {};
+    return { name: user.identity?.name || "", ...describeViewer(user.roles, boardChartKeys, schools) };
+  } catch (err) {
+    console.warn("[superset] dashboard header not built:", err.message);
+    return null;
+  }
+}
 
 function sql(value) {
   return `'${String(value).replaceAll("'", "''")}'`;
@@ -69,7 +84,7 @@ router.post("/superset/guest-token", isAuthenticated, requirePermission("analyti
       console.warn("[superset] no board holds the charts of user", uid, chartKeys.join(", "));
       return res.status(503).json({ error: "No dashboard board holds your charts. Ask an administrator to add a board that includes them." });
     }
-    const { desktopUuid, mobileUuid } = resolved;
+    const { desktopUuid, mobileUuid, chartKeys: boardChartKeys } = resolved;
 
     const { accessToken: adminToken, csrfToken, cookieHeader } = await getSupersetAuth();
 
@@ -125,6 +140,7 @@ router.post("/superset/guest-token", isAuthenticated, requirePermission("analyti
       mobileDashboardUuid: mobileUuid,
       supersetUrl: SUPERSET_URL,
       scope: buildScope(analyticsGrants),
+      viewer: await dashboardViewer(mongoUser, boardChartKeys),
     });
   } catch (err) {
     const isTimeout = err.code === "ECONNABORTED";
