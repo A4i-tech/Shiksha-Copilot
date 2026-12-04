@@ -2,7 +2,7 @@ const Joi = require("joi");
 const validateRequest = require("./common.validation");
 
 const shape = {
-	teacherId: Joi.string().required(),
+	teacherId: Joi.string().optional(),
 	subject: Joi.string().required(),
 	scheduleType: Joi.string().required(),
 	isDeleted: Joi.boolean(),
@@ -10,7 +10,8 @@ const shape = {
 	board: Joi.string().required(),
 	medium: Joi.string().required(),
 	section: Joi.string().optional(),
-	lessonId: Joi.string().required(),
+	sectionId: Joi.string().pattern(/^sec_[0-9a-f]{16}$/).optional(),
+	lessonId: Joi.string().hex().length(24).optional(),
 	topic: Joi.string(),
 	schoolId: Joi.string(),
 	subTopic: Joi.string(),
@@ -18,8 +19,9 @@ const shape = {
 	scheduleDateTime: Joi.array()
 		.items({
 			date: Joi.date(),
-			fromTime: Joi.string(),
-			toTime: Joi.string(),
+			fromTime: Joi.string().pattern(/^([01]\d|2[0-3]):[0-5]\d$/),
+			toTime: Joi.string().pattern(/^([01]\d|2[0-3]):[0-5]\d$/),
+			period: Joi.number().integer().min(1).max(12).optional(),
 		})
 		.required(),
 };

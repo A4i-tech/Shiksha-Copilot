@@ -26,7 +26,7 @@ describe("Schedule Validation", () => {
     class: 10,
     board: "CBSE",
     medium: "English",
-    lessonId: "lesson123",
+    lessonId: "65a1b2c3d4e5f60718293a4b",
     scheduleDateTime: [
       {
         date: new Date("2026-01-25"),
@@ -62,19 +62,14 @@ describe("Schedule Validation", () => {
       expect(mockRes.status).not.toHaveBeenCalled();
     });
 
-    it("should fail when teacherId is missing", () => {
+    it("should accept when teacherId is missing", () => {
       const { teacherId, ...dataWithoutTeacherId } = validScheduleData;
       mockReq.body = dataWithoutTeacherId;
 
       validateScheduleCreate(mockReq, mockRes, mockNext);
 
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: false,
-        data: false,
-        error: expect.arrayContaining([expect.stringContaining("teacherId")]),
-      });
-      expect(mockNext).not.toHaveBeenCalled();
+      expect(mockNext).toHaveBeenCalled();
+      expect(mockRes.status).not.toHaveBeenCalled();
     });
 
     it("should fail when subject is missing", () => {
@@ -127,14 +122,14 @@ describe("Schedule Validation", () => {
       expect(mockNext).not.toHaveBeenCalled();
     });
 
-    it("should fail when lessonId is missing", () => {
+    it("should accept when lessonId is missing", () => {
       const { lessonId, ...dataWithoutLessonId } = validScheduleData;
       mockReq.body = dataWithoutLessonId;
 
       validateScheduleCreate(mockReq, mockRes, mockNext);
 
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockNext).not.toHaveBeenCalled();
+      expect(mockNext).toHaveBeenCalled();
+      expect(mockRes.status).not.toHaveBeenCalled();
     });
 
     it("should fail when scheduleDateTime is missing", () => {

@@ -48,6 +48,10 @@ describe("UserManager.validateTeacherClassAssignments", () => {
     await expect(manager.validateTeacherClassAssignments([assignment()], "school")).rejects.toMatchObject({ name: "AppError", statusCode: 400 });
   });
 
+  it("accepts the same class and subject in two sections", async () => {
+    await expect(manager.validateTeacherClassAssignments([assignment({ section: "8A" }), assignment({ section: "8B" })], "school")).resolves.toBeUndefined();
+  });
+
   it("accepts a subject with no class restriction", async () => {
     const data = curriculum();
     data[0].subjects[0].subjects[0].applicableClasses = [];
