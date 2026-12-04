@@ -66,6 +66,13 @@ def test_drawer_keyboard_focus_on_mobile(logged_in_page, step):
     opener = page.get_by_role("button", name=OPEN_MENU)
     close = page.get_by_role("button", name=CLOSE_MENU)
     drawer = page.locator("#main-navigation")
+    # The drawer's links fade in and out with a CSS transition (their `duration-300` also covers the
+    # inherited `visibility`), so for a frame after the drawer opens they are not focusable yet, and
+    # they stay focusable briefly after it closes. Wait for that state instead of racing it.
+    first_link = drawer.get_by_role("link").first
+
+    def focus_in_drawer():
+        return page.evaluate("document.getElementById('main-navigation').contains(document.activeElement)")
 
     with step("Load a page with the drawer closed"):
         page.goto(f"{BASE_URL}/#/content-generation")
@@ -77,10 +84,11 @@ def test_drawer_keyboard_focus_on_mobile(logged_in_page, step):
         page.keyboard.press("Enter")
         expect(opener).to_have_attribute("aria-expanded", "true")
         expect(close).to_be_focused()
+        expect(first_link).to_be_visible()
 
     with step("Tab moves into the drawer's links"):
         page.keyboard.press("Tab")
-        assert page.evaluate("document.getElementById('main-navigation').contains(document.activeElement)")
+        assert focus_in_drawer(), "Tab from the close button did not reach the drawer's links"
         page.keyboard.press("Shift+Tab")
         expect(close).to_be_focused()
 
@@ -93,13 +101,17 @@ def test_drawer_keyboard_focus_on_mobile(logged_in_page, step):
     with step("Space opens it again, and Space on the close button closes it"):
         page.keyboard.press("Space")
         expect(close).to_be_focused()
+        expect(first_link).to_be_visible()
         page.keyboard.press("Space")
         expect(close).to_be_hidden()
         expect(opener).to_be_focused()
 
-    with step("Tab after closing does not reach the hidden drawer"):
+    with step("Neither Tab nor Shift+Tab reaches the closed drawer"):
+        expect(drawer).to_be_hidden()
+        expect(first_link).to_be_hidden()
+        page.keyboard.press("Shift+Tab")  # the drawer comes before the menu button in page order
+        assert not focus_in_drawer(), "Shift+Tab reached a link in the closed drawer"
+        opener.focus()
         for _ in range(3):
             page.keyboard.press("Tab")
-            in_drawer = page.evaluate("document.getElementById('main-navigation').contains(document.activeElement)")
-            assert not in_drawer, "focus reached a link in the closed drawer"
-        expect(drawer).to_be_hidden()
+            assert not focus_in_drawer(), "Tab reached a link in the closed drawer"
