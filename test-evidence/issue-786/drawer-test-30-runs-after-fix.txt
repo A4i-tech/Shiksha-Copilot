@@ -1,0 +1,6 @@
+Drawer regression test (test_drawer_keyboard_focus_on_mobile), after the synchronization fix, 30 consecutive runs.
+Local production build of the merged tree (PR head ea78a838 + origin/a4i/staging b8f2d4a7, merge not committed); API mocked; not staging.
+Runs 1-30 overlapped with the full Karma suite, so the machine was under load.
+
+runs passed: 30
+runs failed: 0

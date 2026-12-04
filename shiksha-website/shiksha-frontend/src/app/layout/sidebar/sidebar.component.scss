@@ -24,9 +24,12 @@
       &.show {
         transform: translateX(0);
       }
-      // hide sidebar
+      // hide sidebar; visibility also takes its links out of the Tab order and the accessibility tree,
+      // and switches only after the slide-out so the animation stays visible
       &.hide {
         transform: translateX(-100%);
+        visibility: hidden;
+        transition: transform 0.2s ease-in-out, visibility 0s linear 0.2s;
       }
     }
   }
