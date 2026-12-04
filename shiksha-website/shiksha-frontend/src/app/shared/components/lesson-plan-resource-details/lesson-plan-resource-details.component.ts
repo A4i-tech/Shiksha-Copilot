@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, OnDestroy, OnInit, inject } from '@angular/core';
 import {
   FormGroup,
   FormBuilder,
@@ -210,6 +210,9 @@ export class LessonPlanResourceDetailsComponent implements OnInit, OnDestroy {
   regenerationLimitReached = false;
 
   templateDetails:any;
+
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
+  private readonly cdr = inject(ChangeDetectorRef);
 
   constructor(
     private fb: FormBuilder,
@@ -619,14 +622,16 @@ export class LessonPlanResourceDetailsComponent implements OnInit, OnDestroy {
     }
   }
 
+  /** A sub-topic is chosen but came without learning outcomes ('' or []). */
+  get learningOutcomesMissing(): boolean {
+    return !!this.selectedSubtopic && !this.learningOutcomes?.length;
+  }
+
   on_form_submit() {
     this.submitted = true;
-    if (this.lessonForm.invalid) {
+    if (this.lessonForm.invalid || this.learningOutcomesMissing) {
+      this.focusFirstError();
       return;
-    }
-
-    if (this.learningOutcomes?.length === 0) {
-      return
     }
 
     if (this.generateNew) {
@@ -634,6 +639,16 @@ export class LessonPlanResourceDetailsComponent implements OnInit, OnDestroy {
     } else {
       this.generatePlan();
     }
+  }
+
+  /** Brings the first problem into view and focus, so a submit on a small screen is never silent. */
+  private focusFirstError() {
+    this.cdr.detectChanges(); // render the error messages first
+    const target = this.host.nativeElement.querySelector<HTMLElement>(
+      'ng-select.ng-invalid input, input.ng-invalid, #learning-outcomes-error'
+    );
+    target?.scrollIntoView({ block: 'center' });
+    target?.focus({ preventScroll: true });
   }
 
   generateNewPlan() {

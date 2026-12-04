@@ -124,10 +124,12 @@
 										</ul>
 									</div>
 									<textarea *ngIf="isEditable" class="form-text-area w-full h-60" [(ngModel)]="combinedLearningOutcomes" [ngModelOptions]="{ standalone: true }"></textarea>
-									<small class="form-control-error" *ngIf="learningOutcomes?.length === 0 && !isEditable">{{ 'Learning Outcomes cannot be empty' | translate }}</small>
 								</div>
 
 					</div>
+					<!-- Outside the learning outcomes box: that box is not rendered when a sub-topic has none. -->
+					<p id="learning-outcomes-error" data-testid="learning-outcomes-error" class="form-control-error" role="alert" tabindex="-1"
+						*ngIf="learningOutcomesMissing && !isEditable">{{ 'This sub-topic has no learning outcomes. Choose another sub-topic.' | translate }}</p>
 					<hr class="border-b-[3px] mt-7 border-shade-80">
 					<div *ngIf="getLessonType()?.type === 'plan'">
 						<div >
@@ -147,7 +149,7 @@
 					
 					<small class="form-control-error" *ngIf="submitted && f['videos']?.errors?.['required']">{{'Please select if videos to include' | translate}}.</small>
 					<div>
-							<button [hasPermission]="[getLessonType()?.type === 'plan' ? 'lesson-plan.generate' : 'lesson-resource.generate']" [disabled]="isEditable || learningOutcomes?.length === 0 || (submitBtnTxt === 'Regenerate Lesson Plan' && regenerationLimitReached)" type="submit"  class="btn-primary mt-4  text-sm md:text-lg  py-2 px-3 md:py-3 md:px-4">
+							<button [hasPermission]="[getLessonType()?.type === 'plan' ? 'lesson-plan.generate' : 'lesson-resource.generate']" [disabled]="isEditable || (submitBtnTxt === 'Regenerate Lesson Plan' && regenerationLimitReached)" type="submit"  class="btn-primary mt-4  text-sm md:text-lg  py-2 px-3 md:py-3 md:px-4">
 									{{submitBtnTxt | translate}}
 							</button>  
 					</div>
