@@ -9,22 +9,19 @@ const unique = (list) => [...new Set(list)];
 
 // The area an analytics.view grant covers, written from the state down to the level the role is bound to.
 // A zone sits between state and district, but only a zone role shows it. Returns null when there is nothing to show.
-function areaLabel(grant, schools) {
-  const { scopeType, dep } = grant;
+// How each scope type writes its area, as the parts of the label. A school is read from the loaded school, the others from the grant.
+const AREA_PARTS = {
+  STATE: ({ dep }) => [dep.state],
+  ZONE: ({ dep }) => [dep.state, dep.zone],
+  DISTRICT: ({ dep }) => [dep.state, dep.district],
+  BLOCK: ({ dep }) => [dep.state, dep.district, dep.block],
+  SCHOOL: ({ school }) => (school ? [school.state, school.district, school.block, school.name] : []),
+};
+
+function areaLabel({ scopeType, dep }, schools) {
   if (scopeType === "GLOBAL") return ALL_REGIONS;
-  if (dep == null) return null;
-  let parts = [];
-  if (scopeType === "STATE") parts = [dep.state];
-  else if (scopeType === "ZONE") parts = [dep.state, dep.zone];
-  else if (scopeType === "DISTRICT") parts = [dep.state, dep.district];
-  else if (scopeType === "BLOCK") parts = [dep.state, dep.district, dep.block];
-  else if (scopeType === "SCHOOL") {
-    const school = schools[String(dep)];
-    if (!school) return null;
-    parts = [school.state, school.district, school.block, school.name];
-  }
-  const label = parts.filter(Boolean).join(SEPARATOR);
-  return label || null;
+  const parts = dep == null ? [] : AREA_PARTS[scopeType]?.({ dep, school: schools[String(dep)] }) ?? [];
+  return parts.filter(Boolean).join(SEPARATOR) || null;
 }
 
 // Ids of the schools the user is bound to, so the caller can load their names.
