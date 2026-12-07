@@ -5,6 +5,7 @@ import { Router } from '@angular/router';
 import { UtilityService } from 'src/app/core/services/utility.service';
 import { TranslateService } from '@ngx-translate/core';
 import { Subject, Subscription, catchError, debounceTime, distinctUntilChanged, of } from 'rxjs';
+import { GENERATION_TILE_IMAGES } from 'src/app/shared/components/generation-tile/generation-tile.component';
 interface ListParams {
   currentPage: number;
   pageSize: number;
@@ -56,6 +57,8 @@ export class LessonContentListComponent implements OnInit, AfterViewInit, OnDest
   pageSize = 6;
   totalItems = 0;
   tableHeaders = ['Date', 'Class', 'Subject', 'Type', 'Chapter', 'Sub Topics', 'Action'];
+
+  readonly tileImages = GENERATION_TILE_IMAGES;
 
   /** Content types this teacher can generate; drives the summary list and its count. */
   allowedContentTypes: ContentType[] = [];

@@ -11,6 +11,7 @@ import knLabels from 'src/assets/i18n/kn.json';
 import { HasPermissionDirective } from 'src/app/core/directives/has-permission.directive';
 import { UtilityService } from 'src/app/core/services/utility.service';
 import { RuleTranslateCompiler } from 'src/app/shared/utility/common.util';
+import { GENERATION_TILE_IMAGES, GenerationTileComponent } from 'src/app/shared/components/generation-tile/generation-tile.component';
 import { ContentGenerationService } from '../content-generation.service';
 import { LessonContentListComponent } from './lesson-content-list.component';
 
@@ -28,6 +29,7 @@ describe('LessonContentListComponent landing page', () => {
         FormsModule,
         RouterTestingModule,
         HasPermissionDirective,
+        GenerationTileComponent,
         TranslateModule.forRoot({ compiler: { provide: TranslateCompiler, useClass: RuleTranslateCompiler } }),
       ],
       providers: [
@@ -141,6 +143,32 @@ describe('LessonContentListComponent landing page', () => {
     const root = render('Karnataka', ALL, 'kn');
     const bold = Array.from(root.querySelectorAll('[data-testid="content-type-item"] strong')).map((b) => b.textContent?.trim());
     expect(bold).toEqual([`${knLabels['Lesson Resource']}:`, `${knLabels['Lesson Plan']}:`, `${knLabels['Presentation']}:`]);
+  });
+
+  it('renders each generator as a full-width shared tile link with its illustration and chevron', () => {
+    const root = render('Telangana');
+    const expected: [string, string, string][] = [
+      ['generate-lesson-resource-btn', '/content-generation/lesson-resources', GENERATION_TILE_IMAGES.lessonResource],
+      ['generate-lesson-plan-btn', '/content-generation/lesson-plan', GENERATION_TILE_IMAGES.periodPlan],
+      ['generate-presentation-btn', '/content-generation/presentation', GENERATION_TILE_IMAGES.presentation],
+    ];
+    expected.forEach(([testId, route, image]) => {
+      const tile = root.querySelector(`[data-testid="${testId}"]`) as HTMLElement;
+      expect(tile.tagName).toBe('A');
+      expect(tile.getAttribute('href')).toBe(route);
+      expect(tile.classList).toContain('generation-tile');
+      expect(tile.classList).toContain('generation-tile--row');
+      expect(tile.querySelector('.generation-tile__image')?.getAttribute('src')).toBe(image);
+      expect(tile.querySelector('.generation-tile__chevron')).not.toBeNull();
+      tile.querySelectorAll('img').forEach((img) => expect(img.getAttribute('alt')).toBe(''));
+    });
+  });
+
+  it('shows only the permitted tiles when Presentation access is missing', () => {
+    expect(visible(render('Karnataka', ['lesson-resource.generate', 'lesson-plan.generate']))).toEqual([
+      'generate-lesson-resource-btn',
+      'generate-lesson-plan-btn',
+    ]);
   });
 
   it('hides the buttons the user has no permission for', () => {

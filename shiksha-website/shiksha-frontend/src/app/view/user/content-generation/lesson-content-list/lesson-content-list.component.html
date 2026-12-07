@@ -43,44 +43,35 @@
     >
       {{ "Generate New Content" | translate }}
     </h2>
-    <!-- Buttons hidden by hasPermission are display:none, so flex-1 lets the remaining ones fill the row without gaps. -->
-    <div class="flex flex-wrap gap-3 mt-3">
-      <button
-        type="button"
+    <!-- Full-width generation tiles shared with Home. hasPermission hides a tile with display:none, so no gap is left. -->
+    <div class="flex flex-col gap-3 mt-3">
+      <a
+        appGenerationTile
         data-testid="generate-lesson-resource-btn"
         [hasPermission]="['lesson-resource.generate']"
-        class="flex-1 basis-full sm:basis-0 min-w-[10rem] flex flex-col items-center justify-center gap-2 rounded-lg border border-shade-80 bg-white text-content p-4 cursor-pointer transition hover:border-primary hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         routerLink="/content-generation/lesson-resources"
-      >
-        <span class="icon flex justify-center items-center bg-green-100">
-          <img src="assets/icons/basil_document-solid (1).svg" alt="" />
-        </span>
-        <span class="text-sm md:text-base font-medium text-center">{{ "Generate New Lesson Resource" | translate }}</span>
-      </button>
-      <button
-        type="button"
+        [image]="tileImages.lessonResource"
+        label="Generate New Lesson Resource"
+        layout="row"
+      ></a>
+      <a
+        appGenerationTile
         data-testid="generate-lesson-plan-btn"
         [hasPermission]="['lesson-plan.generate']"
-        class="flex-1 basis-full sm:basis-0 min-w-[10rem] flex flex-col items-center justify-center gap-2 rounded-lg border border-shade-80 bg-white text-content p-4 cursor-pointer transition hover:border-primary hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         routerLink="/content-generation/lesson-plan"
-      >
-        <span class="icon flex justify-center items-center bg-purple-100">
-          <img src="assets/icons/basil_document-solid.svg" alt="" />
-        </span>
-        <span class="text-sm md:text-base font-medium text-center">{{ "Generate New Lesson Plan" | translate }}</span>
-      </button>
-      <button
-        type="button"
+        [image]="tileImages.periodPlan"
+        label="Generate New Lesson Plan"
+        layout="row"
+      ></a>
+      <a
+        appGenerationTile
         data-testid="generate-presentation-btn"
         [hasPermission]="['presentation.generate.arbitrary']"
-        class="flex-1 basis-full sm:basis-0 min-w-[10rem] flex flex-col items-center justify-center gap-2 rounded-lg border border-shade-80 bg-white text-content p-4 cursor-pointer transition hover:border-primary hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
         routerLink="/content-generation/presentation"
-      >
-        <span class="icon flex justify-center items-center bg-[#EB7B4A]">
-          <img src="assets/icons/ppt-solid.svg" alt="" />
-        </span>
-        <span class="text-sm md:text-base font-medium text-center">{{ "Generate New Presentation" | translate }}</span>
-      </button>
+        [image]="tileImages.presentation"
+        label="Generate New Presentation"
+        layout="row"
+      ></a>
     </div>
   </section>
 
