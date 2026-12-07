@@ -6,8 +6,13 @@ if (!globalThis.crypto) {
 const dotenv = require("dotenv");
 dotenv.config();
 
-require("./config/appinsights").initAppInsights();
-const { requestContext } = require("./config/telemetry.identity");
+const appInsights = require("applicationinsights");
+const { requestContext, identitySpanProcessor, identityLogRecordProcessor } = require("./config/telemetry.identity");
+appInsights
+	.setup()
+	.setAzureMonitorOptions({ spanProcessors: [identitySpanProcessor], logRecordProcessors: [identityLogRecordProcessor] })
+	.start();
+appInsights.defaultClient.context.tags[appInsights.defaultClient.context.keys.cloudRole] = "shiksha-backend";
 
 const express = require("express");
 const cors = require("cors");
@@ -51,7 +56,7 @@ const analyticsRoutes = require('./routes/analytics.routes.js');
 const app = express();
 app.disable("x-powered-by");
 app.set("trust proxy", 1); // trust Azure ingress/LB for HTTPS detection
-app.use(requestContext); // per-request store so isAuthenticated can tag all telemetry with the user id
+app.use(requestContext);
 
 const allowedOrigins = process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(",") : [/^http:\/\/localhost:\d+$/];
 app.use(cors({ origin: allowedOrigins, optionsSuccessStatus: 200 }));

@@ -3,7 +3,7 @@ require("dotenv").config();
 const jwt = require("jsonwebtoken");
 const User = require("../models/user.model");
 const { getRolePermissions, getPermission, hasPermission } = require("../helper/permission.helper");
-const { setTelemetryUser } = require("../config/telemetry.identity");
+const telemetry = require("../config/telemetry.identity");
 
 const { JWT_SECRET } = process.env;
 
@@ -15,8 +15,8 @@ exports.isAuthenticated = function isAuthenticated(req, res, next) {
     try {
       if (err) return res.status(401).json({ success: false, message: "Session Expired! Please login again." });
 
-      // Signature is verified, so the id is trustworthy even if the account check below rejects the request.
-      setTelemetryUser(payload._id);
+      // signature verified: attribute the request even if the account check below rejects it
+      telemetry.setTelemetryUser(payload._id);
 
       const user = await User.findById(payload._id).populate("roles.role");
 
