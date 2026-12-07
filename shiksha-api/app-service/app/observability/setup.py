@@ -62,6 +62,8 @@ def _build_resource(settings: Any) -> Resource:
 
 
 def _setup_tracing(settings: Any, resource: Resource) -> None:
+    from azure.core.settings import settings as azure_core_settings
+    from azure.core.tracing.ext.opentelemetry_span import OpenTelemetrySpan
     from azure.monitor.opentelemetry.exporter import ApplicationInsightsSampler, AzureMonitorTraceExporter
 
     # NOTE: Langfuse consults this sampler too; a ratio below 1.0 also drops LLM traces from Langfuse.
@@ -70,13 +72,11 @@ def _setup_tracing(settings: Any, resource: Resource) -> None:
     provider.add_span_processor(UserSpanProcessor())
     exporter = AzureMonitorTraceExporter(connection_string=settings.applicationinsights_connection_string)
     provider.add_span_processor(BatchSpanProcessor(ScrubbingSpanExporter(exporter, settings.telemetry_max_attribute_length)))
-    trace.set_tracer_provider(provider)
 
-    # Azure SDK calls (blob storage) become dependency spans
-    from azure.core.settings import settings as azure_core_settings
-    from azure.core.tracing.ext.opentelemetry_span import OpenTelemetrySpan
-
+    # Azure SDK calls (blob storage) become dependency spans. Set before the provider is installed:
+    # if this raised after set_tracer_provider, a retry could not replace the provider.
     azure_core_settings.tracing_implementation = OpenTelemetrySpan
+    trace.set_tracer_provider(provider)
 
 
 def _configure_distro_without_tracing(settings: Any, resource: Resource) -> None:

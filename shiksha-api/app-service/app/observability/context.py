@@ -39,14 +39,13 @@ def bind_user(user_id: object) -> None:
 def span(
     name: str,
     user_id: object = None,
-    expected: tuple[type[BaseException], ...] = (),
     **attributes: Any,
 ) -> Iterator[trace.Span]:
     """Open a custom span (for work that has no request span, e.g. background jobs).
 
-    Attributes with a ``None`` value are skipped. An unexpected exception escaping the block is recorded
-    on the span and marks it failed. Exceptions in ``expected`` (and task cancellation) are control flow,
-    not errors: they propagate without being recorded.
+    Attributes with a ``None`` value are skipped. An exception escaping the block is recorded on the
+    span and marks it failed. Task cancellation is control flow, not an error: it propagates without
+    being recorded.
     """
     tracer = trace.get_tracer("shiksha-api")
     with tracer.start_as_current_span(
@@ -58,7 +57,7 @@ def span(
         bind_user(user_id)
         try:
             yield current
-        except (asyncio.CancelledError, *expected) as e:
+        except asyncio.CancelledError as e:
             current.set_attribute("shiksha.interrupted", type(e).__name__)
             raise
         except BaseException as e:

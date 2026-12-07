@@ -5,10 +5,8 @@ import pytest
 from opentelemetry.sdk._logs import LoggerProvider
 from opentelemetry.sdk._logs.export import InMemoryLogRecordExporter, SimpleLogRecordProcessor
 from opentelemetry.instrumentation.logging.handler import LoggingHandler
-from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.sdk.trace.export import SimpleSpanProcessor, SpanExportResult
-from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
-from opentelemetry.trace import Status, StatusCode
+from opentelemetry.sdk.trace.export import SpanExportResult
+from opentelemetry.trace import StatusCode
 
 from app.observability.context import EnvironmentSpanProcessor
 from app.observability.scrub import RedactingLogRecordProcessor, ScrubbingSpanExporter, redact
@@ -51,38 +49,26 @@ class TestRedact:
         assert redact(text) == text
 
 
-def _span(name="op", attributes=None, error=None):
-    memory = InMemorySpanExporter()
-    provider = TracerProvider()
-    provider.add_span_processor(SimpleSpanProcessor(memory))
-    with provider.get_tracer("t").start_as_current_span(name, attributes=attributes or {}) as current:
-        if error:
-            current.set_status(Status(StatusCode.ERROR, error))
-    return memory.get_finished_spans()[0]
-
-
 class TestSpanExportFiltering:
-    def test_redacts_secrets_in_span_attributes(self):
+    def test_redacts_secrets_in_span_attributes(self, finished_span):
         delegate = MagicMock()
         delegate.export.return_value = SpanExportResult.SUCCESS
-        span = _span(attributes={"exception.message": "bad key sk-live-abcdef123456", "http.route": "/x"})
+        span = finished_span(attributes={"exception.message": "bad key sk-live-abcdef123456", "http.route": "/x"})
         ScrubbingSpanExporter(delegate, 256).export([span])
         (exported,) = delegate.export.call_args.args[0]
         assert "sk-live" not in exported.attributes["exception.message"]
 
-    def test_redacts_secrets_in_the_status_description(self):
+    def test_redacts_secrets_in_the_status_description(self, finished_span):
         delegate = MagicMock()
         delegate.export.return_value = SpanExportResult.SUCCESS
-        span = _span(error="Incorrect API key provided: sk-proj-ab******cd4e")
+        span = finished_span(error="Incorrect API key provided: sk-proj-ab******cd4e")
         ScrubbingSpanExporter(delegate, 256).export([span])
         (exported,) = delegate.export.call_args.args[0]
         assert exported.status.status_code == StatusCode.ERROR
         assert "sk-proj" not in exported.status.description
 
-    def test_prompt_and_response_content_never_reaches_the_delegate(self):
-        memory = InMemorySpanExporter()
-        provider = TracerProvider()
-        provider.add_span_processor(SimpleSpanProcessor(ScrubbingSpanExporter(memory, 256)))
+    def test_prompt_and_response_content_never_reaches_the_delegate(self, tracing):
+        provider, memory = tracing(wrap=lambda sink: ScrubbingSpanExporter(sink, 256))
         with provider.get_tracer("t").start_as_current_span(
             "chat gpt", attributes={"gen_ai.input.messages": "SECRET PROMPT", "langfuse.observation.output": "SECRET REPLY", "gen_ai.request.model": "gpt"}
         ) as current:
@@ -91,18 +77,18 @@ class TestSpanExportFiltering:
         assert dict(exported.attributes) == {"gen_ai.request.model": "gpt"}
         assert not exported.events
 
-    def test_drops_asgi_send_receive_spans_but_keeps_real_ones(self):
+    def test_drops_asgi_send_receive_spans_but_keeps_real_ones(self, finished_span):
         delegate = MagicMock()
         delegate.export.return_value = SpanExportResult.SUCCESS
-        noise = _span("GET /x http send", {"asgi.event.type": "http.response.start"})
-        real = _span("GET /x", {"http.route": "/x"})
+        noise = finished_span("GET /x http send", {"asgi.event.type": "http.response.start"})
+        real = finished_span("GET /x", {"http.route": "/x"})
         ScrubbingSpanExporter(delegate, 256).export([noise, real])
         (exported,) = delegate.export.call_args.args[0]
         assert exported.name == "GET /x"
 
-    def test_only_noise_means_nothing_is_sent(self):
+    def test_only_noise_means_nothing_is_sent(self, finished_span):
         delegate = MagicMock()
-        noise = _span("GET /x http receive", {"asgi.event.type": "http.request"})
+        noise = finished_span("GET /x http receive", {"asgi.event.type": "http.request"})
         assert ScrubbingSpanExporter(delegate, 256).export([noise]) == SpanExportResult.SUCCESS
         delegate.export.assert_not_called()
 
@@ -163,11 +149,8 @@ class TestRedactingLogRecordProcessor:
 
 
 class TestEnvironmentSpanProcessor:
-    def test_stamps_environment_on_every_span(self):
-        memory = InMemorySpanExporter()
-        provider = TracerProvider()
-        provider.add_span_processor(EnvironmentSpanProcessor("staging"))
-        provider.add_span_processor(SimpleSpanProcessor(memory))
+    def test_stamps_environment_on_every_span(self, tracing):
+        provider, memory = tracing(EnvironmentSpanProcessor("staging"))
         tracer = provider.get_tracer("t")
         with tracer.start_as_current_span("request"):
             with tracer.start_as_current_span("child"):

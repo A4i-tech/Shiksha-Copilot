@@ -1,21 +1,9 @@
 from unittest.mock import MagicMock, patch
 
-from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.sdk.trace.export import SimpleSpanProcessor, SpanExportResult
-from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from opentelemetry.sdk.trace.export import SpanExportResult
 
 from app.observability import scrub
 from app.observability.scrub import ScrubbingSpanExporter, scrub_attributes
-
-
-def _finished_span(attributes=None, events=()):
-    memory = InMemorySpanExporter()
-    provider = TracerProvider()
-    provider.add_span_processor(SimpleSpanProcessor(memory))
-    with provider.get_tracer("test").start_as_current_span("op", attributes=attributes or {}) as span:
-        for name, attrs in events:
-            span.add_event(name, attrs)
-    return memory.get_finished_spans()[0]
 
 
 class TestScrubAttributes:
@@ -57,8 +45,8 @@ class TestScrubAttributes:
 
 
 class TestScrubbingSpanExporter:
-    def test_exports_scrubbed_copy_and_leaves_original_untouched(self):
-        span = _finished_span(
+    def test_exports_scrubbed_copy_and_leaves_original_untouched(self, finished_span):
+        span = finished_span(
             attributes={"langfuse.observation.input": "secret prompt", "http.route": "/x"},
             events=[("gen_ai.user.message", {"content": "secret"}), ("exception", {"exception.type": "ValueError"})],
         )
@@ -75,8 +63,8 @@ class TestScrubbingSpanExporter:
         assert span.attributes["langfuse.observation.input"] == "secret prompt"
         assert [e.name for e in span.events] == ["gen_ai.user.message", "exception"]
 
-    def test_fails_closed_when_scrubbing_raises(self):
-        span = _finished_span(attributes={"http.route": "/x"})
+    def test_fails_closed_when_scrubbing_raises(self, finished_span):
+        span = finished_span(attributes={"http.route": "/x"})
         delegate = MagicMock()
         with patch.object(scrub, "scrub_span", side_effect=RuntimeError("boom")):
             result = ScrubbingSpanExporter(delegate, 256).export([span])

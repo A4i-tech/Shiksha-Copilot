@@ -74,13 +74,14 @@ async def lesson_chat(request: LessonChatRequest, service: LessonChatService = D
         response, references = await service(request)
         return LessonChatResponse(user_id=request.user_id, response=response, references=references)
     except ValueError as e:
-        logger.exception(f"Configuration error in lesson chat: {e}")
+        # The service already logged this with its traceback; log once, not twice.
+        logger.error(f"Configuration error in lesson chat: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Configuration error: {str(e)}",
         ) from e
     except Exception as e:
-        logger.exception(f"Lesson chat failed for user {request.user_id}: {e}")
+        logger.error(f"Lesson chat failed for user {request.user_id}: {e}")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Failed to process lesson chat request",

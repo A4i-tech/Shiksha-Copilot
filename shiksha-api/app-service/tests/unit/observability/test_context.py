@@ -1,8 +1,5 @@
 import pytest
 from opentelemetry import trace
-from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.sdk.trace.export import SimpleSpanProcessor
-from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import StatusCode
 
 from app.observability.context import (
@@ -16,11 +13,8 @@ from app.observability.context import (
 
 
 @pytest.fixture
-def tracer_and_spans():
-    memory = InMemorySpanExporter()
-    provider = TracerProvider()
-    provider.add_span_processor(UserSpanProcessor())
-    provider.add_span_processor(SimpleSpanProcessor(memory))
+def tracer_and_spans(tracing):
+    provider, memory = tracing(UserSpanProcessor())
     return provider.get_tracer("test"), memory
 
 
@@ -90,25 +84,18 @@ class TestSpanHelper:
         assert finished.status.status_code == StatusCode.ERROR
         assert [e.name for e in finished.events] == ["exception"]
 
-
-    def test_expected_exceptions_and_cancellation_are_not_errors(self, tracer_and_spans, monkeypatch):
+    def test_cancellation_is_not_an_error(self, tracer_and_spans, monkeypatch):
         import asyncio
-
-        class JobCancelled(Exception):
-            pass
 
         tracer, memory = tracer_and_spans
         monkeypatch.setattr("app.observability.context.trace.get_tracer", lambda name: tracer)
-        for exc in (JobCancelled(), asyncio.CancelledError()):
-            with pytest.raises(type(exc)):
-                with span("presentation.job", expected=(JobCancelled,)):
-                    raise exc
-        spans = memory.get_finished_spans()
-        assert len(spans) == 2
-        for finished in spans:
-            assert finished.status.status_code != StatusCode.ERROR
-            assert not [e for e in finished.events if e.name == "exception"]
-            assert finished.attributes["shiksha.interrupted"] in ("JobCancelled", "CancelledError")
+        with pytest.raises(asyncio.CancelledError):
+            with span("presentation.job"):
+                raise asyncio.CancelledError()
+        (finished,) = memory.get_finished_spans()
+        assert finished.status.status_code != StatusCode.ERROR
+        assert not [e for e in finished.events if e.name == "exception"]
+        assert finished.attributes["shiksha.interrupted"] == "CancelledError"
 
 
 class TestMarkFailed:

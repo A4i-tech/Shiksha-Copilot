@@ -71,7 +71,8 @@ def router(mcp: FastMCP):
             logger.exception(f"Configuration error in general chat: {e}")
             raise ToolError(f"Configuration error: {str(e)}")
         except Exception as e:
-            logger.exception(f"General chat failed for user {user_id}: {e}")
+            # The service already logged stream errors with their traceback; log once, not twice.
+            logger.error(f"General chat failed for user {user_id}: {e}")
             raise ToolError("Failed to process chat request")
 
 
@@ -108,10 +109,11 @@ def router(mcp: FastMCP):
             return response_content[0]
 
         except ValueError as e:
-            logger.exception(f"Configuration error in lesson chat: {e}")
+            # The service already logged this with its traceback; log once, not twice.
+            logger.error(f"Configuration error in lesson chat: {e}")
             raise ToolError(f"Configuration error: {str(e)}")
         except Exception as e:
-            logger.exception(f"Lesson chat failed for user {request.user_id}: {e}")
+            logger.error(f"Lesson chat failed for user {request.user_id}: {e}")
             raise ToolError("Failed to process lesson chat request")
 
 

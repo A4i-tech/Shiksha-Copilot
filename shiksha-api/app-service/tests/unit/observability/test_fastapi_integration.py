@@ -7,9 +7,6 @@ from fastapi import FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
 from fastapi.testclient import TestClient
 from opentelemetry.instrumentation.fastapi import FastAPIInstrumentor
-from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.sdk.trace.export import SimpleSpanProcessor
-from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 from opentelemetry.trace import StatusCode
 
 from app.config import Settings
@@ -19,11 +16,8 @@ from app.observability.context import USER_ATTRIBUTE, UserSpanProcessor
 
 
 @pytest.fixture
-def harness():
-    memory = InMemorySpanExporter()
-    provider = TracerProvider()
-    provider.add_span_processor(UserSpanProcessor())
-    provider.add_span_processor(SimpleSpanProcessor(memory))
+def harness(tracing):
+    provider, memory = tracing(UserSpanProcessor())
 
     app = FastAPI()
     app.add_middleware(UserIdHeaderMiddleware)
