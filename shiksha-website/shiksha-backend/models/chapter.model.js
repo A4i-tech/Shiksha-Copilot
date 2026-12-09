@@ -46,6 +46,8 @@ const ChapterSchema = new mongoose.Schema(
       }
     ],
 
+    createKey: { type: String },
+
     indexPath: { type: String },
 
     isGrammar: { type: Boolean, default: false },
@@ -58,5 +60,7 @@ const ChapterSchema = new mongoose.Schema(
 ChapterSchema.index({ standard: 1, medium: 1, board: 1, subjectId: 1 });
 ChapterSchema.index({ isDeleted: 1, status: 1, createdBy: 1 });
 ChapterSchema.index({ assignedTo: 1, isDeleted: 1, status: 1 });
+// Set only on chapters an admin upload creates. Two concurrent uploads of one name cannot both insert.
+ChapterSchema.index({ createKey: 1 }, { unique: true, sparse: true });
 
 module.exports = mongoose.model('Chapters', ChapterSchema, 'chapters');

@@ -131,10 +131,15 @@ class BaseManager {
 		return formatApiReponse(true, "Deactivated successfully!", null);
 	}
 
+	// Only a curator-submitted record is under review. Lesson plans and resources also approve from draft.
+	get _approvableStatuses() {
+		return [CONTENT_STATUS.UNDER_REVIEW];
+	}
+
 	async approve(req) {
 		if (typeof this._liveSiblings === "function") return this._checkedApprove(req);
 		const data = await this.dao.Model.findOneAndUpdate(
-			{ _id: req.params.id, isDeleted: true, status: CONTENT_STATUS.UNDER_REVIEW },
+			{ _id: req.params.id, isDeleted: true, status: { $in: this._approvableStatuses } },
 			{ $set: { status: CONTENT_STATUS.APPROVED, isDeleted: false } },
 			{ new: true }
 		);
@@ -240,7 +245,7 @@ class BaseManager {
 		const record = await this._model().findById(req.params.id).lean();
 		if (!record) return formatApiReponse(false, "Record not found", null);
 
-		if (!(record.isDeleted === true && record.status === CONTENT_STATUS.UNDER_REVIEW)) {
+		if (!(record.isDeleted === true && this._approvableStatuses.includes(record.status))) {
 			return formatApiReponse(
 				false,
 				`${this._capitalize(this._describe(record))} is not ready for review, so it cannot be approved.`,

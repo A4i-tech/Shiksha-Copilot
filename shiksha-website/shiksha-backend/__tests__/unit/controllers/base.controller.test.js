@@ -473,7 +473,7 @@ describe("BaseController", () => {
 
       await controller.bulkUpload(req, res, "widgets");
 
-      expect(manager.bulkUpload).toHaveBeenCalledWith([{ a: 1 }], true, "u1");
+      expect(manager.bulkUpload).toHaveBeenCalledWith([{ a: 1 }], true, "u1", undefined);
       expect(res.status).toHaveBeenCalledWith(200);
     });
 
@@ -485,7 +485,7 @@ describe("BaseController", () => {
 
       await controller.bulkUpload(req, res, "widgets");
 
-      expect(manager.bulkUpload).toHaveBeenCalledWith([{ a: 1 }], false, "u1");
+      expect(manager.bulkUpload).toHaveBeenCalledWith([{ a: 1 }], false, "u1", undefined);
     });
 
     it("calls handleError on manager failure instead of returning 200", async () => {
@@ -509,8 +509,17 @@ describe("BaseController", () => {
 
       await controller.adminCreate(req, res);
 
-      expect(manager.bulkUpload).toHaveBeenCalledWith([{ name: "solo" }], false, "u1");
+      expect(manager.bulkUpload).toHaveBeenCalledWith([{ name: "solo" }], false, "u1", undefined);
       expect(res.status).toHaveBeenCalledWith(200);
+    });
+
+    it("passes the admin route's create-missing-chapter flag to the manager", async () => {
+      const manager = { bulkUpload: jest.fn().mockResolvedValue({ success: true, data: {} }) };
+      const req = { body: { name: "solo" }, user: { _id: "u1" }, createMissingChapter: true };
+
+      await new BaseController(manager).adminCreate(req, { status: jest.fn().mockReturnThis(), json: jest.fn() });
+
+      expect(manager.bulkUpload).toHaveBeenCalledWith([{ name: "solo" }], false, "u1", true);
     });
   });
 
