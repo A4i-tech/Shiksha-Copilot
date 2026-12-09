@@ -4,6 +4,9 @@ name: Kind tests
 # database. Tests the images built for this SHA. Never touches kube-dev or kube-staging.
 on:
   workflow_call:
+    secrets:
+      INFRA_OPS_PAT:
+        required: true
     inputs:
       suite:
         description: accessibility, regression, integration or performance
@@ -90,10 +93,12 @@ jobs:
 
       - name: Regression
         if: inputs.suite == 'regression'
+        env:
+          TEST_DIR: ${{ inputs.mode == 'smoke' && 'smoke' || 'regression' }}
         run: |
           pip install -r tests/requirements.txt
           playwright install chromium --with-deps
-          pytest tests/${{ inputs.mode == 'smoke' && 'smoke' || 'regression' }} --csv regression_report.csv
+          pytest "tests/$TEST_DIR" --csv regression_report.csv
 
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() && inputs.suite == 'regression' }}
