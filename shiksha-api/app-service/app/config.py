@@ -66,6 +66,10 @@ class Settings(BaseSettings):
     general_chat_model: str = "gpt-5.6-luna"
     lesson_chat_model: str = "gpt-5.6-luna"
     question_paper_model: str = "gpt-5.6-luna"
+    chat_base_url: Optional[str] = None
+    embedding_base_url: Optional[str] = None
+    chat_api: Optional[Literal["responses", "chat_completions"]] = None
+    llm_context_window: Optional[PositiveInt] = None
 
     # Blob Store Configuration
     blob_store_connection_string: Optional[str] = None
@@ -108,6 +112,11 @@ class Settings(BaseSettings):
 
     # Commons
     youtube_api_key: str | None = None
+
+    @field_validator("openai_base_url", "chat_base_url", "embedding_base_url", "chat_api", "llm_context_window", mode="before")
+    @classmethod
+    def _empty_to_none(cls, v: Any) -> Any:
+        return None if isinstance(v, str) and not v.strip() else v
 
 
 load_dotenv()
