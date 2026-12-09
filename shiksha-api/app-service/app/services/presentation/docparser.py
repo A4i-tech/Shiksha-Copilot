@@ -28,9 +28,11 @@ async def _in_pdfium(fn, *args):
 
 
 async def _caption(png: bytes, figure_path: str, page_text: str) -> FigureInfo | None:
+    from app.config import settings
+    from app.services.llm_factory import make_pydantic_model
     from app.services.presentation.agent import captioner
     try:
-        resp = await captioner.run(["Page text:\n" + page_text, BinaryContent(png, media_type="image/png")])
+        resp = await captioner.run(["Page text:\n" + page_text, BinaryContent(png, media_type="image/png")], model=make_pydantic_model(settings.pres_captioner))
     except AgentRunError:
         return None
     if resp.output.caption is None or resp.output.context is None:
