@@ -77,17 +77,35 @@ async def youtube_video_search(query: str, max_results: int) -> list[YouTubeVide
                 "part": "snippet",
                 "q": query,
                 "type": "video",
-                "maxResults": max_results,
+                "maxResults": min(50, max_results * 3),
                 "safeSearch": "strict",
+                "regionCode": "IN",
+                "relevanceLanguage": "en",
                 "key": settings.youtube_api_key
             })
             data = await response.json()
+            if data.get("items"):
+                data["items"] = await _indian_english(client, data["items"])
     except aiohttp.ContentTypeError:
         raise RuntimeError("YouTube search returned a reply that is not JSON. Try again later.") from None
     except aiohttp.ClientResponseError as e:
         # the aiohttp error text holds the request URL, which carries the API key
         raise RuntimeError(f"YouTube search failed with HTTP {e.status}. Check the YouTube API key and quota.") from None
-    return _youtube_process_response(data)
+    return _youtube_process_response(data)[:max_results]
+
+
+async def _indian_english(client: aiohttp.ClientSession, items: list[dict]) -> list[dict]:
+    """Keep videos from Indian channels with English audio and an English title."""
+    audio = await client.get("https://www.googleapis.com/youtube/v3/videos", params={
+        "part": "snippet", "id": ",".join(i["id"]["videoId"] for i in items), "key": settings.youtube_api_key})
+    langs = {i["id"]: i["snippet"].get("defaultAudioLanguage") for i in (await audio.json()).get("items", [])}
+    origin = await client.get("https://www.googleapis.com/youtube/v3/channels", params={
+        "part": "snippet", "id": ",".join({i["snippet"]["channelId"] for i in items}), "key": settings.youtube_api_key})
+    country = {i["id"]: i["snippet"].get("country") for i in (await origin.json()).get("items", [])}
+    return [i for i in items
+            if country.get(i["snippet"]["channelId"]) == "IN"
+            and langs.get(i["id"]["videoId"]) in (None, "en")
+            and not any(0x0900 <= ord(c) <= 0x0DFF for c in i["snippet"]["title"])]
 
 
 def _wikimedia_process_response(data: dict) -> list[ImageSearchResult]:

@@ -58,6 +58,8 @@ def _getdoc(fn: object) -> str: return (inspect.getdoc(fn) or "").replace("\n", 
 
 
 async def resolve_image(ctx: _ImageResolverMixin, image: str, storage: Storage | None, local_dir: str | None) -> str | BytesIO:
+    if not image:
+        raise ModelRetry("image_path is required: pass a URL or local image name from the images list you were given.")
     if is_url := image.startswith("http"):
         image = ctx.resolve_url(image)
     try:
@@ -249,7 +251,7 @@ class SlideTrackerToolset(WrapperToolset[DesignerDeps]):
         is_slide_maker = tool.toolset == designer_toolset and tool.tool_def.name.startswith("ppt_add_")
         if is_slide_maker:
             expected_tool = "ppt_add_%s_slide" % (spec.slide_type if spec else "welcome")
-            if tool.tool_def.name != expected_tool:
+            if tool.tool_def.name != expected_tool and (tool.tool_def.name, expected_tool) != ("ppt_add_body_with_image_slide", "ppt_add_body_with_video_slide"):  # the designer has no video tool (finalize adds videos): build a planned video slide as an image slide, not abort
                 raise ModelRetry("You cannot use `%s` tool to build a `%s` slide, use `%s` tool instead." % (tool.tool_def.name, spec.slide_type if spec else "welcome", expected_tool))
             if slide_id in ctx.deps.metadata["slide_ids_created"]:
                 raise ModelRetry("This slide has already been created - you cannot invoke this tool anymore. You are likely forgetting to call the `%s` tool." % next_slide_spec.__name__)

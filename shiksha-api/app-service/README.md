@@ -221,6 +221,33 @@ Settings:
 Set `PRES_MONGODB_URL`, `PRES_STORAGE_FILESYSTEM` and `PRES_STORAGE_OPTIONS` to the same values for the API and the worker. In a deployment, use blob storage. A local disk is not shared between pods.
 Give the worker its own memory limit. A worker out-of-memory kill does not stop the API.
 
+### Presentation batch backfill
+
+Use the batch tool to make many decks without the API. It runs the same steps as a worker and writes the deck to a local directory. A second command copies each deck into production storage and adds the job record, so the app shows the deck.
+
+Make decks with the production environment file:
+
+```bash
+poetry run python -m app.services.presentation.batch generate --lessons queue_ids.txt --out /data/ppt-batch
+poetry run python -m app.services.presentation.batch generate --board BSE-TG --out /data/ppt-batch --concurrency 2
+```
+
+Copy the finished decks into production:
+
+```bash
+poetry run python -m app.services.presentation.batch backfill --out /data/ppt-batch --dry-run
+poetry run python -m app.services.presentation.batch backfill --out /data/ppt-batch --prune
+```
+
+Rules:
+
+- `generate` writes only to the local directory and to `presentation_batch_jobs`. It does not touch the blob store or the `presentation_jobs` collection.
+- `backfill` copies the deck to `out/<stem>/<job id>.pptx` in production storage and inserts the complete job record. It skips a lesson that already has a complete job.
+- A second run continues a deck that stopped. The saved step and metadata stay in MongoDB.
+- `--prune` deletes each local deck after it ships. Use it when local disk space is small.
+- One deck can be about 90 MB, mostly videos. Check the free space before a large run.
+- The tool needs `PRES_MONGODB_URL` to read lessons and to write the batch state. It needs the `PRES_STORAGE_*` settings only for `backfill`.
+
 ## API Endpoints
 
 ### Chat Endpoints

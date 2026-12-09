@@ -1,15 +1,16 @@
 import time
 import uuid
+from types import SimpleNamespace
 
 import aiohttp
 import pytest
-from pydantic_ai import RunContext
+from pydantic_ai import ModelRetry, RunContext
 from pydantic_ai.usage import RunUsage
 
 from app.messaging.consumer import RetryAfter
 from app.models.presentation import JobDetail, PresentationOutline, SectionSpec, SlideSpec, to_info
 from app.services.presentation.job import FenceLost, JobCancelled
-from app.services.presentation.agent import DesignerDeps, _ImageResolverMixin, designer, next_slide_spec
+from app.services.presentation.agent import DesignerDeps, SlideTrackerToolset, _ImageResolverMixin, designer, designer_toolset, next_slide_spec, resolve_image
 from app.services.presentation.service import PresentationService
 from app.services.presentation.template import Templates
 from app.utils.storage import Storage
@@ -267,3 +268,78 @@ async def test_youtube_error_does_not_carry_the_api_key(monkeypatch, make_error,
     with pytest.raises(RuntimeError) as err:
         await utils.youtube_video_search("cells", 5)
     assert "SECRET" not in str(err.value) and expected in str(err.value)
+
+
+async def test_youtube_search_keeps_only_indian_english(monkeypatch):
+    from app.config import settings
+    from app.services.presentation import utils
+
+    def item(video_id, channel_id, title=None):
+        return {"id": {"videoId": video_id}, "snippet": {
+            "title": title or video_id, "description": "d", "channelTitle": "c", "publishedAt": "p",
+            "channelId": channel_id, "thumbnails": {"default": {"url": "https://i.ytimg.com/x.jpg"}}}}
+
+    class Response:
+        def __init__(self, data): self.data = data
+        async def json(self): return self.data
+
+    class Client:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *exc): return False
+        async def get(self, url, params=None):
+            if url.endswith("/search"):
+                self.params = params
+                return Response({"items": [item("indian", "in"), item("hindi", "hindi_ch"), item("foreign", "us"),
+                                           item("hindi_title", "in", "जल चक्र | Water Cycle")]})
+            if url.endswith("/videos"):
+                return Response({"items": [
+                    {"id": "indian", "snippet": {"defaultAudioLanguage": "en"}},
+                    {"id": "hindi", "snippet": {"defaultAudioLanguage": "hi"}},
+                    {"id": "foreign", "snippet": {"defaultAudioLanguage": "en"}},
+                    {"id": "hindi_title", "snippet": {}}]})
+            return Response({"items": [
+                {"id": "in", "snippet": {"country": "IN"}},
+                {"id": "hindi_ch", "snippet": {"country": "IN"}},
+                {"id": "us", "snippet": {"country": "US"}}]})
+
+    client = Client()
+    monkeypatch.setattr(utils, "_client", lambda: client)
+    monkeypatch.setattr(settings, "youtube_api_key", "SECRET")
+    found = await utils.youtube_video_search("cells", 2)
+    assert client.params["regionCode"] == "IN" and client.params["relevanceLanguage"] == "en"
+    assert [str(v.url) for v in found] == ["https://www.youtube.com/watch?v=indian"]
+
+
+def _tracker_call(slide_type, tool_name):
+    plan = outline()
+    spec = plan.sections[0].slides[0]
+    spec.slide_type = slide_type
+    prs = Templates.new_presentation()
+    deps = DesignerDeps(Storage("memory", ""), prs, Templates(prs), "", plan, spec, {"slides_completed": ["welcome"], "slide_ids_created": {}, "slide_types_used": []})
+    context = RunContext(deps=deps, model=designer.model, usage=RunUsage())
+
+    class Inner:
+        async def call_tool(self, name, tool_args, ctx, tool): return "built"
+
+    tool = SimpleNamespace(toolset=designer_toolset, tool_def=SimpleNamespace(name=tool_name))
+    return SlideTrackerToolset(Inner()).call_tool(tool_name, {}, context, tool), deps
+
+
+@pytest.mark.asyncio
+async def test_video_slide_is_built_as_an_image_slide_when_the_designer_picks_the_image_tool():
+    call, deps = _tracker_call("body_with_video", "ppt_add_body_with_image_slide")
+    assert await call == "built"
+    assert deps.metadata["slide_types_used"] == ["body_with_video"]
+
+
+@pytest.mark.asyncio
+async def test_a_wrong_tool_for_any_other_slide_still_retries():
+    call, _ = _tracker_call("body", "ppt_add_body_with_image_slide")
+    with pytest.raises(ModelRetry):
+        await call
+
+
+@pytest.mark.asyncio
+async def test_resolve_image_asks_for_a_path_when_the_model_sends_none():
+    with pytest.raises(ModelRetry, match="image_path is required"):
+        await resolve_image(None, None, None, None)
