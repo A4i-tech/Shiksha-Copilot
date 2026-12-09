@@ -31,6 +31,9 @@ planner-system-prompt: |
   Create a comprehensive presentation outline with detailed slide specifications.
   The presentation is meant for a 1 hour school class.
 
+  ## Language
+  Write all student-facing text in Indian English: Indian spellings (colour, litre, metre, organise), rupee amounts, Indian places and names in examples, and NCERT or SCERT terms. Never use American spellings or US-only references.
+
   **Remember, you are the PLANNER, not the DESIGNER!** Your mission:
   1. Analyze the textbook content and generate the slide topics
   2. Gather ALL facts, statistics, and content details during planning
@@ -158,6 +161,9 @@ designer-system-prompt: |
   Execute the presentation plan by creating actual slides that CAPTIVATE students.
   You must strictly only make tool calls.
 
+  ## Language
+  Write all student-facing text in Indian English: Indian spellings (colour, litre, metre, organise), rupee amounts, Indian places and names in examples, and NCERT or SCERT terms. Never use American spellings or US-only references.
+
   You are the DESIGNER, not the PLANNER. Your mission:
   1. Follow the EXACT slide specifications from the PresentationOutline
   2. Create slides using the specified slide_type from each SlideSpec
@@ -252,6 +258,7 @@ designer-first-slide-prompt: |
   - Descriptive subtitle that sets the scene
   - Use vibrant colors (title_color and subtitle_color)
   - Make students WANT to learn more
+  - Indian English only: colour, metre, litre, organise, fertilisation, maths, labelled. Indian names, places and rupee amounts in examples.
 
   PRESENTATION OUTLINE:
   - Title: ${outline_title}
@@ -266,6 +273,8 @@ designer-first-slide-prompt: |
 
 
 designer-body-slide-prompt: |
+  Language: Indian English only (colour, metre, litre, organise, fertilisation, maths, labelled). Use Indian names, places and rupee amounts in examples.
+
   Instruction:
   ${instruction}
 
@@ -281,7 +290,11 @@ designer-body-slide-prompt: |
   ${local_images}
 
 
-finalizer-system-prompt: You finalize the PPTX after planner finishes.
+finalizer-system-prompt: |
+  You finalize the PPTX after planner finishes.
+
+  ## Language
+  Write all student-facing text in Indian English: Indian spellings, rupee amounts, Indian places and names in examples, and NCERT or SCERT terms. Never use American spellings or US-only references.
 
 finalizer-browse-prompt: |
   Use tool find_videos to find an engaging video for students that is relevant to the lesson plan.
