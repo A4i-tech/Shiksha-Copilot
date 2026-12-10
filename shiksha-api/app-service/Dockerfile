@@ -21,7 +21,7 @@ COPY shiksha-api/app-service/pyproject.toml shiksha-api/app-service/poetry.lock*
 
 WORKDIR /src/shiksha-api/app-service
 
-RUN poetry install --only main --no-root --no-interaction --no-ansi --extras azure
+RUN poetry install --only main --no-root --no-interaction --no-ansi --extras azure --extras azure-queue
 
 WORKDIR /src
 
@@ -57,4 +57,4 @@ USER appuser
 
 EXPOSE 5000
 
-CMD ["sh", "-c", "python -m app.main --host 0.0.0.0 --port ${PORT:-5000}"]
+CMD ["sh", "-c", "case \"$SHIKSHA_ROLE\" in worker|presentation-worker) exec python -m app.worker;; *) exec python -m app.main --host 0.0.0.0 --port ${PORT:-5000};; esac"]
