@@ -99,7 +99,7 @@ describe("MasterResourceManager", () => {
     });
 
     describe("a row that names a chapter nobody has", () => {
-      const row = { ...validResource, chapterId: undefined, chapterName: "Geometry", board: "CBSE", medium: "English", class: 10, subject: "Mathematics" };
+      const row = { ...validResource, chapterId: undefined, chapterName: "Geometry", board: "CBSE", medium: "English", class: 10, subject: "Mathematics", subTopics: ["Triangles"] };
 
       beforeEach(() => {
         const MasterSubject = require("../../../models/master.subject.model");
@@ -138,7 +138,31 @@ describe("MasterResourceManager", () => {
 
 
   describe("approve", () => {
+    const mockDraft = (chapter) => {
+      jest.spyOn(require("../../../models/master.resource.model"), "findById").mockReturnValue({
+        lean: jest.fn().mockResolvedValue({ chapterId: "c1", status: "draft" }),
+      });
+      jest.spyOn(require("../../../models/chapter.model"), "findById").mockReturnValue({
+        lean: jest.fn().mockResolvedValue(chapter),
+      });
+    };
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it("refuses to approve a draft resource whose chapter is still a draft", async () => {
+      mockDraft({ isDeleted: true, status: "draft" });
+      manager.dao.Model = { findOneAndUpdate: jest.fn() };
+
+      const result = await manager.approve({ params: { id: "r1" } });
+
+      expect(result.message).toMatch(/Approve the chapter first/);
+      expect(manager.dao.Model.findOneAndUpdate).not.toHaveBeenCalled();
+    });
+
     it("approves from draft or under review", async () => {
+      mockDraft({ isDeleted: false });
       manager.dao.Model = { findOneAndUpdate: jest.fn().mockResolvedValue({ _id: "r1", status: "approved" }) };
 
       const result = await manager.approve({ params: { id: "r1" } });

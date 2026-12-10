@@ -32,6 +32,10 @@ class MasterResourceManager extends BaseManager {
 		return APPROVABLE_FROM_DRAFT;
 	}
 
+	async approve(req) {
+		return (await this.chapterManager.approvalBlockedByChapter(MasterResource, req.params.id, "resource")) || super.approve(req);
+	}
+
 	async bulkUpload(resources, dryRun = false, userId, createMissingChapter = false) {
 		try {
 			if (!Array.isArray(resources) || resources.length === 0) {
@@ -79,7 +83,8 @@ class MasterResourceManager extends BaseManager {
 						row: index + 1,
 						identity: resources[index]?.lessonName ?? "",
 						errors: [
-							`chapterId "${resources[index]?.chapterId}" matches no active chapter for board "${resource?.board}", medium "${resource?.medium}" and class ${resource?.class}. Give the chapter's id, or its exact name.`,
+							resource.chapterProblem ??
+								`chapterId "${resources[index]?.chapterId}" matches no active chapter for board "${resource?.board}", medium "${resource?.medium}" and class ${resource?.class}. Give the chapter's id, or its exact name.`,
 						],
 						warnings: [],
 					};

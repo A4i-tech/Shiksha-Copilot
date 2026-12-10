@@ -200,10 +200,39 @@ describe("ChapterManager", () => {
       );
     });
 
-    it("gives a plan that covers all subtopics a chapter with none", async () => {
-      await manager.createMissingChapters([{ ...row, isAll: true }], false, "user-1");
+    it("refuses to create a chapter from a plan that covers all subtopics", async () => {
+      const [out] = await manager.createMissingChapters([{ ...row, isAll: true }], false, "user-1");
 
-      expect(Chapter.create).toHaveBeenCalledWith(expect.objectContaining({ subTopics: [] }));
+      expect(Chapter.create).not.toHaveBeenCalled();
+      expect(out.chapterProblem).toMatch(/no subtopics are listed/);
+    });
+
+    it("gives the chapter the subtopics of every row that names it", async () => {
+      const rows = [row, { ...row, subTopics: ["Quadratics"] }, { ...row, subTopics: ["Linear equations"] }];
+
+      const out = await manager.createMissingChapters(rows, false, "user-1");
+
+      expect(Chapter.create).toHaveBeenCalledWith(expect.objectContaining({ subTopics: ["Linear equations", "Quadratics"] }));
+      expect(out.map((item) => item.chapterId)).toEqual(["new-chapter", "new-chapter", "new-chapter"]);
+    });
+
+    it.each([
+      [{ chapterName: "# Wave Motion" }, /chapterName starts with a Markdown character/],
+      [{ chapterName: "Line\nbreak" }, /chapterName contains a line break/],
+      [{ subTopics: ["Bohr", "* bullet"] }, /subTopics\[1\] starts with a Markdown character/],
+      [{ subTopics: ["Bohr", "bohr"] }, /subTopics repeats "bohr"/],
+    ])("refuses to create a chapter the chapter upload would reject: %j", async (change, message) => {
+      const [out] = await manager.createMissingChapters([{ ...row, ...change }], false, "user-1");
+
+      expect(Chapter.create).not.toHaveBeenCalled();
+      expect(out.chapterProblem).toMatch(message);
+    });
+
+    it("leaves a wrong-typed subject for the row check instead of throwing", async () => {
+      const [out] = await manager.createMissingChapters([{ ...row, subject: ["science"] }], false, "user-1");
+
+      expect(Chapter.create).not.toHaveBeenCalled();
+      expect(out.chapterId).toBe("Algebra");
     });
 
     it("reuses a chapter of the same name instead of creating one", async () => {
@@ -232,14 +261,6 @@ describe("ChapterManager", () => {
 
       expect(out.chapterId).toBe("winner");
       expect(Chapter.findOne).toHaveBeenCalledWith({ createKey: expect.stringContaining("algebra") });
-    });
-
-    it("treats a whitespace-only chapter name as missing", async () => {
-      const [out] = await manager.createMissingChapters([{ ...row, chapterName: "   " }], false, "user-1");
-
-      const { chapterName, ...rest } = row;
-      expect(Chapter.create).not.toHaveBeenCalled();
-      expect(out).toEqual(rest);
     });
 
     it("creates one chapter for two rows of one name and looks up siblings once", async () => {

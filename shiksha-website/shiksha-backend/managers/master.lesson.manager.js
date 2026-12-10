@@ -1062,7 +1062,8 @@ class MasterLessonManger extends BaseManager {
 						identity: lessonPlan?.name ?? "",
 						chapterId: lessonPlans[index]?.chapterId ?? "",
 						errors: [
-							`chapterId "${lessonPlans[index]?.chapterId}" matches no chapter for board "${lessonPlan?.board}", medium "${lessonPlan?.medium}", class ${lessonPlan?.class} and subject "${lessonPlan?.subject}". Give the chapter's id, or its exact name.`,
+							lessonPlan.chapterProblem ??
+								`chapterId "${lessonPlans[index]?.chapterId}" matches no chapter for board "${lessonPlan?.board}", medium "${lessonPlan?.medium}", class ${lessonPlan?.class} and subject "${lessonPlan?.subject}". Give the chapter's id, or its exact name.`,
 						],
 						warnings: [],
 					};
@@ -1212,6 +1213,10 @@ class MasterLessonManger extends BaseManager {
 
 	get _approvableStatuses() {
 		return APPROVABLE_FROM_DRAFT;
+	}
+
+	async approve(req) {
+		return (await this.chapterManager.approvalBlockedByChapter(MasterLesson, req.params.id, "lesson plan")) || super.approve(req);
 	}
 
 	_approveTransition(lessonPlan) {
