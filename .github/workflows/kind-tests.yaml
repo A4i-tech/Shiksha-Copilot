@@ -40,6 +40,8 @@ jobs:
 
       - name: Accessibility
         if: inputs.suite == 'accessibility'
+        env:
+          A11Y_SMOKE: ${{ inputs.mode == 'smoke' && '1' || '' }}
         run: |
           npm ci --prefix tests/accessibility
           npx --prefix tests/accessibility playwright install chromium --with-deps

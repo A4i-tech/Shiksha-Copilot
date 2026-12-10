@@ -21,9 +21,20 @@ export const options = {
 export default function () {
   const baseUrl = __ENV.FRONTEND_URL;
 
-  const res = http.get(`${baseUrl}/health.json`);
+  check(http.get(`${baseUrl}/health.json`), { 'health 200': (r) => r.status === 200 });
 
-  check(res, { 'status is 200': (r) => r.status === 200 });
+  const login = http.post(
+    `${baseUrl}/api/auth/validate-otp`,
+    JSON.stringify({ phone: __ENV.TEST_USER_PHONE, otp: __ENV.TEST_USER_OTP }),
+    { headers: { 'Content-Type': 'application/json' } },
+  );
+  check(login, { 'login 200': (r) => r.status === 200 });
+  if (login.status !== 200) return;
+
+  const lessons = http.get(`${baseUrl}/api/teacher-lesson-plan/list`, {
+    headers: { Authorization: login.json('data.token') },
+  });
+  check(lessons, { 'lesson list 200': (r) => r.status === 200 });
   sleep(1);
 }
 

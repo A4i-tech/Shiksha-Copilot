@@ -20,7 +20,7 @@ inputs:
   teacher-pin: { default: '3333', description: Seeded teacher PIN }
   kind-tests-ref:
     description: Ref of A4i-tech/kind-tests that has the CI image overrides
-    default: pun-it/780-ci-images
+    default: main
 
 runs:
   using: composite

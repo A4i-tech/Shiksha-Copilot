@@ -46,6 +46,10 @@ async function main() {
   // The backend may already have created the built-in roles at boot.
   await Role.bulkWrite(builtinRoles.map((role) => ({ replaceOne: { filter: { _id: role._id }, replacement: role, upsert: true } })));
 
+  // Re-runs start clean: drop what this script creates.
+  await Promise.all([BaselineSurvey, Chapter, LessonPlanTemplate, MasterLesson, MasterSubject, Region,
+    RegeneratedLessonResource, SchoolClass, School, TeacherLessonPlan, User].map((model) => model.deleteMany({})));
+
   // Two districts and one block name in both: the integration suites need a remote school and a block-name collision.
   const regions = [
     { state: "Karnataka", zone: "Bengaluru", district: "Bengaluru Urban", blocks: ["Central", "South"] },

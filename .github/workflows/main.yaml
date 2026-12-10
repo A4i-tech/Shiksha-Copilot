@@ -132,8 +132,9 @@ jobs:
     name: Accessibility Tests
     needs: [ci-api, ci-backend, ci-frontend]
     if: |
-      github.event_name != 'pull_request' ||
-      (github.base_ref == 'a4i/staging' && github.event.pull_request.head.repo.full_name == github.repository)
+      (github.event_name == 'push' && github.ref_name == 'a4i/staging') ||
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && github.base_ref == 'a4i/staging' && github.event.pull_request.head.repo.full_name == github.repository)
     concurrency:
       group: a11y-${{ github.event.pull_request.number || github.ref }}
       cancel-in-progress: true
@@ -151,8 +152,14 @@ jobs:
     name: Regression Tests
     needs: [ci-api, ci-backend, ci-frontend]
     if: |
-      github.event_name != 'pull_request' ||
-      (github.base_ref == 'a4i/staging' && github.event.pull_request.head.repo.full_name == github.repository)
+      (github.event_name == 'push' && github.ref_name == 'a4i/staging') ||
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && github.base_ref == 'a4i/staging' && github.event.pull_request.head.repo.full_name == github.repository)
+    concurrency:
+      group: regression-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
     uses: ./.github/workflows/kind-tests.yaml
     secrets:
       INFRA_OPS_PAT: ${{ secrets.INFRA_OPS_PAT }}
@@ -163,7 +170,12 @@ jobs:
   integration-backend:
     name: Backend Integration Tests
     needs: [ci-api, ci-backend, ci-frontend]
-    if: github.event_name != 'pull_request'
+    if: (github.event_name == 'push' && github.ref_name == 'a4i/staging') || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    concurrency:
+      group: integration-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
     uses: ./.github/workflows/kind-tests.yaml
     secrets:
       INFRA_OPS_PAT: ${{ secrets.INFRA_OPS_PAT }}
@@ -174,8 +186,14 @@ jobs:
     name: Performance Tests
     needs: [ci-api, ci-backend, ci-frontend]
     if: |
-      github.event_name != 'pull_request' ||
-      (github.base_ref == 'a4i/staging' && github.event.pull_request.head.repo.full_name == github.repository)
+      (github.event_name == 'push' && github.ref_name == 'a4i/staging') ||
+      github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && github.base_ref == 'a4i/staging' && github.event.pull_request.head.repo.full_name == github.repository)
+    concurrency:
+      group: perf-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: true
+    permissions:
+      contents: read
     uses: ./.github/workflows/kind-tests.yaml
     secrets:
       INFRA_OPS_PAT: ${{ secrets.INFRA_OPS_PAT }}
