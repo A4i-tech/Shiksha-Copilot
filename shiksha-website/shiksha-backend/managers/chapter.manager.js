@@ -432,6 +432,7 @@ class ChapterManager extends BaseManager {
   async createMissingChapters(rows, dryRun, userId) {
     const subjects = await MasterSubject.find({ isDeleted: { $ne: true } }).lean();
     const out = [];
+    const siblingsByScope = new Map();
 
     for (const { chapterName, ...row } of rows) {
       const topics = chapterName?.trim();
@@ -439,14 +440,14 @@ class ChapterManager extends BaseManager {
         out.push(row);
         continue;
       }
-      const chapter = dryRun ? null : await this._findOrCreateChapter(row, topics, subjects, userId);
+      const chapter = dryRun ? null : await this._findOrCreateChapter(row, topics, subjects, userId, siblingsByScope);
       out.push({ ...row, chapterId: chapter ? String(chapter._id) : topics });
     }
 
     return out;
   }
 
-  async _findOrCreateChapter(row, topics, subjects, userId) {
+  async _findOrCreateChapter(row, topics, subjects, userId, siblingsByScope) {
     if (!row.subject || !row.medium) return null;
 
     const subject = subjects.find(
@@ -455,9 +456,12 @@ class ChapterManager extends BaseManager {
     if (!subject) return null;
 
     const medium = row.medium.toLowerCase();
-    const siblings = (await Chapter.find({ subjectId: subject._id, board: row.board, standard: row.class }).lean()).filter(
-      (item) => String(item.medium).toLowerCase() === medium
-    );
+    const scope = [subject._id, row.board, row.class, medium].join("|");
+    if (!siblingsByScope.has(scope)) {
+      const found = await Chapter.find({ subjectId: subject._id, board: row.board, standard: row.class }).lean();
+      siblingsByScope.set(scope, found.filter((item) => String(item.medium).toLowerCase() === medium));
+    }
+    const siblings = siblingsByScope.get(scope);
 
     const twin = siblings.find((item) => item.topics.trim().toLowerCase() === topics.toLowerCase());
     if (twin) return twin.isDeleted !== true || twin.status === CONTENT_STATUS.DRAFT ? twin : null;
@@ -476,7 +480,9 @@ class ChapterManager extends BaseManager {
     chapter.topicsLearningOutcomes = chapter.subTopics.map((title) => ({ title, learningOutcomes: [] }));
 
     try {
-      return await Chapter.create(this.withDraftMetadata(chapter, userId));
+      const created = await Chapter.create(this.withDraftMetadata(chapter, userId));
+      siblings.push(created);
+      return created;
     } catch (err) {
       if (err.code !== 11000) throw err;
       return Chapter.findOne({ createKey: chapter.createKey }).lean();

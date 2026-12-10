@@ -11,7 +11,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import { of } from 'rxjs';
 
-import { CURATOR_HIDDEN_FIELDS } from '../content-management.config';
+import { CONTENT_ENTITIES, CURATOR_HIDDEN_FIELDS } from '../content-management.config';
 import { ContentEditComponent } from './content-edit.component';
 
 describe('ContentEditComponent', () => {
@@ -66,6 +66,14 @@ describe('ContentEditComponent', () => {
     component.cancel();
 
     expect(navigateSpy).toHaveBeenCalledWith(['/content-management', 'chapters']);
+  });
+
+  it('refuses a new lesson plan that has neither a chapter nor a new chapter name', () => {
+    component.config = CONTENT_ENTITIES.find((entity) => entity.key === 'lesson-plans')!;
+
+    component.save();
+
+    httpMock.expectNone((r) => r.method === 'POST');
   });
 });
 
@@ -424,13 +432,12 @@ describe('ContentEditComponent (curator mode)', () => {
 
   it('shows an error that names the chapter when no template exists', () => {
     setup('new');
-    const errorSpy = spyOn(TestBed.inject(ToastrService), 'error');
     flushChapter('draft');
     flushTemplate([]);
 
     fixture.detectChanges();
 
-    expect(errorSpy.calls.mostRecent().args[0]).toContain('CBSE, english, class 8, Science');
+    expect(page().querySelector('[data-testid="template-error"]')!.textContent).toContain('CBSE, english, class 8, Science');
     expect(page().textContent).not.toContain('Save as draft');
   });
 

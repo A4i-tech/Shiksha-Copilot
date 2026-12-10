@@ -160,6 +160,8 @@ export interface ContentEntityConfig {
   canCreate?: boolean;
   /** the list page shows the JSON upload of many records */
   canBulkUpload?: boolean;
+  /** the admin can approve a draft record of this entity */
+  approvesDraft?: boolean;
 }
 
 export const CONTENT_ENTITIES: ContentEntityConfig[] = [
@@ -226,6 +228,7 @@ export const CONTENT_ENTITIES: ContentEntityConfig[] = [
   },
   {
     key: 'lesson-plans',
+    approvesDraft: true,
     segment: 'lesson-plans',
     label: 'Lesson plans',
     singular: 'Lesson plan',
@@ -272,6 +275,7 @@ export const CONTENT_ENTITIES: ContentEntityConfig[] = [
   },
   {
     key: 'resources',
+    approvesDraft: true,
     segment: 'resources',
     label: 'Lesson resources',
     singular: 'Resource plan',

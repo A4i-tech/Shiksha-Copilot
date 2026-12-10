@@ -220,7 +220,7 @@
               </nav>
               <div class="flex-1 min-w-0 space-y-6">
                 <div *ngFor="let section of formValues[field.field]" [attr.id]="'section-' + section.id" [attr.data-testid]="'section-' + section.id">
-                  <h3 class="text-base font-semibold text-content mb-2">{{ section.title }}</h3>
+                  <h3 class="text-base font-semibold text-content mb-2">{{ section.title | translate }}</h3>
                   <app-section-editor [section]="section"></app-section-editor>
                 </div>
               </div>

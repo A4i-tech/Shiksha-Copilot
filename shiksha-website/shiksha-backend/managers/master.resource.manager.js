@@ -7,7 +7,7 @@ const Chapter = require("../models/chapter.model");
 const MasterResource = require("../models/master.resource.model");
 const MasterSubjectDao = require("../dao/master.subject.dao");
 const { checkRow } = require("../validations/master.resource.bulk.validation");
-const { CHAPTER_ACCEPTS_CONTENT, CONTENT_STATUS } = require("../constants/content-status");
+const { CHAPTER_ACCEPTS_CONTENT, APPROVABLE_FROM_DRAFT } = require("../constants/content-status");
 const { buildIdOrNameResolver } = require("../helper/id.or.name.resolver");
 const { subjectRegex, titleRegex, mediumRegex, boardRegex, standardRegex, orderNumberRegex } = require("../helper/data.helper");
 const formatApiReponse = require("../helper/response");
@@ -29,7 +29,7 @@ class MasterResourceManager extends BaseManager {
 	}
 
 	get _approvableStatuses() {
-		return [CONTENT_STATUS.DRAFT, CONTENT_STATUS.UNDER_REVIEW];
+		return APPROVABLE_FROM_DRAFT;
 	}
 
 	async bulkUpload(resources, dryRun = false, userId, createMissingChapter = false) {

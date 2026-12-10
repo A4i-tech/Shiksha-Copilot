@@ -129,6 +129,7 @@ describe("MasterResourceManager", () => {
         const result = await manager.bulkUpload([row], false, "u1");
 
         expect(Chapter.create).not.toHaveBeenCalled();
+        expect(result.data.rows[0].errors.join(" ")).toMatch(/matches no active chapter/);
         expect(result.data.invalid).toBe(1);
         expect(MasterResource.insertMany).not.toHaveBeenCalled();
       });

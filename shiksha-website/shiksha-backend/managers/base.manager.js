@@ -131,7 +131,6 @@ class BaseManager {
 		return formatApiReponse(true, "Deactivated successfully!", null);
 	}
 
-	// Only a curator-submitted record is under review. Lesson plans and resources also approve from draft.
 	get _approvableStatuses() {
 		return [CONTENT_STATUS.UNDER_REVIEW];
 	}

@@ -15,7 +15,7 @@ const MasterResourceDao = require("../dao/master.resource.dao");
 const mongoose = require("mongoose");
 const Chapter = require("../models/chapter.model");
 const MasterSubject = require("../models/master.subject.model");
-const { CONTENT_STATUS, CHAPTER_ACCEPTS_CONTENT } = require("../constants/content-status");
+const { CONTENT_STATUS, CHAPTER_ACCEPTS_CONTENT, APPROVABLE_FROM_DRAFT } = require("../constants/content-status");
 const { sortDataBySubTopics, restructureCheckListforLLM, getSemester, formatSubject, formatSections, oldFormatStructuredData } = require("../helper/formatter");
 const logger = require("../config/loggers");
 const { post5ETables } = require("../services/copilot.bot.service");
@@ -1211,7 +1211,7 @@ class MasterLessonManger extends BaseManager {
 	}
 
 	get _approvableStatuses() {
-		return [CONTENT_STATUS.DRAFT, CONTENT_STATUS.UNDER_REVIEW];
+		return APPROVABLE_FROM_DRAFT;
 	}
 
 	_approveTransition(lessonPlan) {

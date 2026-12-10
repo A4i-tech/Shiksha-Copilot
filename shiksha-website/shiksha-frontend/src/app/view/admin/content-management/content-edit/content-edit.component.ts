@@ -235,6 +235,7 @@ export class ContentEditComponent implements OnInit, OnDestroy {
 
   private loadSectionTemplate(chapter: CurationChapter): void {
     this.templatePending = true;
+    this.templateError = '';
     this.subscriptions.push(
       this.contentGenerationService
         .getSectionTemplate(chapter, this.isPlan ? 'lesson_plan' : 'lesson_resource')
@@ -242,13 +243,15 @@ export class ContentEditComponent implements OnInit, OnDestroy {
         .subscribe({
           next: ({ template, sections }) => {
             this.templatePending = false;
-            this.templateError = '';
             this.formValues[this.sectionsField] = sections;
             if (this.isCreate) this.newRecordFields = this.buildNewRecordFields(chapter, template._id);
           },
           error: (err: any) => {
             if (err instanceof Error) return this.utilityService.showError(err.message);
-            if (err.status === 404) this.templateError = err.error.message;
+            if (err.status === 404) {
+              this.templateError = err.error.message;
+              return;
+            }
             this.utilityService.handleError(err);
           },
         })
@@ -421,6 +424,10 @@ export class ContentEditComponent implements OnInit, OnDestroy {
 
       body[field.field] = value;
     });
+
+    if (this.visibleFields.some((field) => field.field === 'chapterName') && !body['chapterId'] && !body['chapterName']) {
+      missing.push(`${this.translateService.instant('Chapter')} / ${this.translateService.instant('New chapter name')}`);
+    }
 
     if (Object.keys(this.fieldErrors).length) return null;
 

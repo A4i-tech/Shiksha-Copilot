@@ -1,5 +1,5 @@
 const Joi = require("joi");
-const { objectId, textProblem, duplicates } = require("./bulk.validation.helpers");
+const { objectId, textProblem, duplicates, chapterRefRow } = require("./bulk.validation.helpers");
 
 const MAX_ROWS = 500;
 
@@ -37,7 +37,7 @@ const uploadRowSchema = Joi.object({
 });
 
 // rows can arrive as `rows` or `lessonPlans` (name the older scripts and admin UI use), not both
-const rowsSchema = Joi.array().items(Joi.object()).min(1).max(MAX_ROWS);
+const rowsSchema = Joi.array().items(chapterRefRow).min(1).max(MAX_ROWS);
 
 const bulkUploadSchema = Joi.object({
 	rows: rowsSchema,

@@ -193,8 +193,8 @@ describe("ChapterManager", () => {
     it("creates a draft chapter with the plan's subtopics and the next order number", async () => {
       const [out] = await manager.createMissingChapters([row], false, "user-1");
 
-      expect(out.chapterId).toBe("new-chapter");
-      expect(out).not.toHaveProperty("chapterName");
+      const { chapterName, ...rest } = row;
+      expect(out).toEqual({ ...rest, chapterId: "new-chapter" });
       expect(Chapter.create).toHaveBeenCalledWith(
         expect.objectContaining({ topics: "Algebra", medium: "english", orderNumber: 5, subTopics: ["Linear equations"], status: "draft", isDeleted: true, createdBy: "user-1" })
       );
@@ -237,8 +237,17 @@ describe("ChapterManager", () => {
     it("treats a whitespace-only chapter name as missing", async () => {
       const [out] = await manager.createMissingChapters([{ ...row, chapterName: "   " }], false, "user-1");
 
+      const { chapterName, ...rest } = row;
       expect(Chapter.create).not.toHaveBeenCalled();
-      expect(out).not.toHaveProperty("chapterId");
+      expect(out).toEqual(rest);
+    });
+
+    it("creates one chapter for two rows of one name and looks up siblings once", async () => {
+      const [first, second] = await manager.createMissingChapters([row, { ...row }], false, "user-1");
+
+      expect(Chapter.create).toHaveBeenCalledTimes(1);
+      expect(Chapter.find).toHaveBeenCalledTimes(1);
+      expect(second.chapterId).toBe(first.chapterId);
     });
 
     it("creates nothing on a dry run or when the subject is unknown", async () => {
