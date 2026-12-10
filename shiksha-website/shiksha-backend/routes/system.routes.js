@@ -1,6 +1,6 @@
 const express = require("express");
 const { createProxyMiddleware } = require("http-proxy-middleware");
-const { EXCEL_MAX_BYTES } = require("../middlewares/uploadMiddleware");
+const { EXCEL_MAX_BYTES } = require("../config/constants");
 const router = express.Router();
 
 router.get("/", (req, res) => res.send("Shikshana Backend!"));

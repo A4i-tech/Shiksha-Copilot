@@ -211,7 +211,7 @@ describe("QuestionBankManager", () => {
       await new Promise(setImmediate);
 
       expect(result.success).toBe(true);
-      expect(result.message).toContain("Retry scheduled");
+      expect(result.message).toContain("Retry started");
       expect(requeueFailedJobs).toHaveBeenCalledTimes(1);
     });
 

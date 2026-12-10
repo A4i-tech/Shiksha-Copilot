@@ -799,7 +799,7 @@ class QuestionBankManager extends BaseManager {
       .catch((err) => logger.error("Cache retry sweep failed", { message: err.message, stack: err.stack }))
       .finally(() => { sweepRunning = false; });
 
-    return formatApiReponse(true, "Retry scheduled. Failures are logged. Rows that still fail stay in the list.", null);
+    return formatApiReponse(true, "Retry started in the background. Failures are logged. Rows that still fail stay in the list.", null);
   }
 
   async getQuestionTypes(subject) {
