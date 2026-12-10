@@ -22,12 +22,11 @@ const schoolDao = new SchoolDao();
 
 const AXIOS_TIMEOUT_MS = 10_000;
 
-// Name, areas and roles shown in the header of the dashboard. The header is a convenience, so a failure here must not stop the dashboard.
+// Name, areas and roles for the dashboard header. A failure here must not stop the dashboard.
 async function dashboardViewer(user, boardChartKeys) {
   try {
-    const schoolIds = schoolIdsOf(user.roles);
-    const schools = schoolIds.length ? await schoolDao.getPlacesByIds(schoolIds) : {};
-    return { name: user.identity?.name || "", ...describeViewer(user.roles, boardChartKeys, schools) };
+    const schools = await schoolDao.getPlacesByIds(schoolIdsOf(user.roles));
+    return { name: user.identity.name, ...describeViewer(user.roles, boardChartKeys, schools) };
   } catch (err) {
     console.warn("[superset] dashboard header not built:", err.message);
     return null;
