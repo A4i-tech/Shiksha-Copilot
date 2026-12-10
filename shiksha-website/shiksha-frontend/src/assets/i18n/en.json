@@ -1560,5 +1560,11 @@
   "{{singular}} sent back to draft": "{{singular}} sent back to draft",
   "{{singular}} added successfully": "{{singular}} added successfully",
   "{{singular}} updated successfully": "{{singular}} updated successfully",
-  "Resource plan": "Resource plan"
+  "Resource plan": "Resource plan",
+  "Edit Selected": "Edit Selected",
+  "Delete Selected": "Delete Selected",
+  "Delete the selected teachers? They lose access to the app.": "Delete the selected teachers? They lose access to the app.",
+  "New school": "New school",
+  "New status": "New status",
+  "No change": "No change"
 }
