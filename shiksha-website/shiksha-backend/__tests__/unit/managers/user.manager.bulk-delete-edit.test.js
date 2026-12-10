@@ -164,13 +164,14 @@ describe("UserManager bulkDelete and bulkEdit", () => {
       expect(result.failed[0].message).toMatch(/No user in your scope/);
     });
 
-    it("moves school and status together even when the user already has that status", async () => {
-      dao.getById.mockResolvedValue(teacher("u1"));
+    it("moves school then status when both change", async () => {
+      dao.getById.mockResolvedValue(teacher("u1", { isDeleted: true }));
+      schoolDao.getOne.mockResolvedValue({ isDeleted: false });
       manager.update = jest.fn().mockResolvedValue({ success: true });
       const result = await manager.bulkEdit(["u1"], { schoolId: "S2".padEnd(24, "0"), isActive: true }, actor);
-      expect(manager.update).toHaveBeenCalledTimes(1);
       expect(manager.update.mock.calls[0][1].roles[0].dep).toBe("s2".padEnd(24, "0"));
-      expect(dao.update).not.toHaveBeenCalled();
+      expect(manager.update.mock.calls[0][1].isDeleted).toBeUndefined();
+      expect(dao.update).toHaveBeenCalledWith("u1", { isDeleted: false });
       expect(result.updated).toBe(1);
     });
 
