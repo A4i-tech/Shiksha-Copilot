@@ -175,6 +175,15 @@ describe("UserManager bulkDelete and bulkEdit", () => {
       expect(result.updated).toBe(1);
     });
 
+    it("applies the status without a school move when the teacher is already at the target school", async () => {
+      dao.getById.mockResolvedValue(teacher("u1", { isDeleted: true }));
+      manager.update = jest.fn();
+      const result = await manager.bulkEdit(["u1"], { schoolId: "school-u1", isActive: true }, actor);
+      expect(manager.update).not.toHaveBeenCalled();
+      expect(dao.update).toHaveBeenCalledWith("u1", { isDeleted: false });
+      expect(result.updated).toBe(1);
+    });
+
     it("refuses to activate a teacher into a deactivated target school", async () => {
       dao.getById.mockResolvedValue(teacher("u1", { isDeleted: true }));
       schoolDao.getOne.mockResolvedValue({ isDeleted: true });

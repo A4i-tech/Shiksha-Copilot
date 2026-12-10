@@ -221,9 +221,12 @@ class UserManager extends BaseManager {
       if (targetSchool) {
         if (user.roles.length !== 1) throw new AppError("This teacher does not have exactly one school role. Change the school on the user page instead.", 400);
         const [assignment] = user.roles;
-        if (String(assignment.dep) === targetSchool) throw new AppError("This user is already at this school. No change was made.", 400);
-        const result = await this.update(user._id, { roles: [{ _id: String(assignment._id), roleId: String(assignment.role._id), dep: targetSchool }] }, actor);
-        if (!result.success) throw new AppError(result.message, 400);
+        const sameSchool = String(assignment.dep) === targetSchool;
+        if (sameSchool && !statusChange) throw new AppError("This user is already at this school. No change was made.", 400);
+        if (!sameSchool) {
+          const result = await this.update(user._id, { roles: [{ _id: String(assignment._id), roleId: String(assignment.role._id), dep: targetSchool }] }, actor);
+          if (!result.success) throw new AppError(result.message, 400);
+        }
       }
       if (statusChange) await this.dao.update(user._id, { isDeleted: !isActive });
     });

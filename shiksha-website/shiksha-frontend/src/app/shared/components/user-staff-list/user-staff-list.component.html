@@ -153,7 +153,7 @@
 						<div *ngIf="!usersList || usersList.length === 0" class="text-center text-content-60 py-4 border rounded-xl">{{'No items found' | translate}}</div>
 						<div *ngFor="let item of usersList; let i = index" class="rounded-xl border p-4 bg-white shadow-sm">
 								<div class="flex items-start justify-between gap-3">
-										<input *ngIf="getType()?.type === 'user'" [hasPermission]="['role.assign']" type="checkbox" class="mt-1 h-4 w-4 shrink-0"
+										<input *ngIf="getType()?.type === 'user'" [hasPermission]="['user.edit','user.delete','role.assign']" type="checkbox" class="mt-1 h-4 w-4 shrink-0"
 													[attr.data-testid]="'select-user-card-' + item._id"
 													[attr.aria-label]="('Select teacher' | translate) + ' ' + item.identity.name"
 													[checked]="selectedIds.has(item._id)" (change)="toggleSelected(item._id, $any($event.target).checked)">
@@ -238,8 +238,8 @@
 							<table class="table-auto min-w-[900px] w-full border mt-3 rounded-lg text-content" aria-label="User list">
 							<thead>
 									<tr class="bg-primary-60 rounded-lg border-b">
-												<th *ngIf="getType()?.type === 'user' && canAssignRole" class="text-left p-4 rounded border-r text-sm text-content w-10">
-														<input [hasPermission]="['role.assign']" type="checkbox" class="h-4 w-4" data-testid="select-all-users"
+												<th *ngIf="getType()?.type === 'user' && canSelect" class="text-left p-4 rounded border-r text-sm text-content w-10">
+														<input [hasPermission]="['user.edit','user.delete','role.assign']" type="checkbox" class="h-4 w-4" data-testid="select-all-users"
 																[attr.aria-label]="'Select all teachers on this page' | translate"
 																[checked]="allPageSelected" (change)="toggleSelectAll($any($event.target).checked)">
 												</th>
@@ -248,12 +248,12 @@
 							</thead>
 							<tbody>                 
 									<tr *ngIf="!usersList || usersList.length === 0">
-											<td [attr.colspan]="getType()?.type === 'user' ? (canAssignRole ? 8 : 7) : 5" class="text-center text-content-60 py-2">{{'No items found' | translate}}</td>
+											<td [attr.colspan]="getType()?.type === 'user' ? (canSelect ? 8 : 7) : 5" class="text-center text-content-60 py-2">{{'No items found' | translate}}</td>
 									</tr>
 									<ng-container>
 									<tr *ngFor="let item of usersList; let i = index" class="border-b">
-												<td *ngIf="getType()?.type === 'user' && canAssignRole" class="text-sm p-4 border-r w-10">
-														<input [hasPermission]="['role.assign']" type="checkbox" class="h-4 w-4"
+												<td *ngIf="getType()?.type === 'user' && canSelect" class="text-sm p-4 border-r w-10">
+														<input [hasPermission]="['user.edit','user.delete','role.assign']" type="checkbox" class="h-4 w-4"
 																[attr.data-testid]="'select-user-' + item._id"
 																[attr.aria-label]="('Select teacher' | translate) + ' ' + item.identity.name"
 																[checked]="selectedIds.has(item._id)" (change)="toggleSelected(item._id, $any($event.target).checked)">
@@ -358,12 +358,14 @@
 												<option *ngFor="let school of bulkSchoolOptions" [ngValue]="school._id">{{ school.name }}</option>
 										</select>
 										</ng-container>
-										<label for="bulk-edit-status" class="block text-sm text-content-60 mb-1">{{'New status' | translate}}</label>
+										<ng-container *ngIf="canChangeStatus">
+											<label for="bulk-edit-status" class="block text-sm text-content-60 mb-1">{{'New status' | translate}}</label>
 										<select id="bulk-edit-status" [formControl]="editStatusControl" class="w-full h-10 px-3 border rounded bg-white text-content" data-testid="bulk-edit-status">
 												<option [ngValue]="null">{{'No change' | translate}}</option>
 												<option [ngValue]="true">{{'Active' | translate}}</option>
 												<option [ngValue]="false">{{'Inactive' | translate}}</option>
 										</select>
+										</ng-container>
 								</ng-container>
 								<div class="mt-8 flex items-center justify-end gap-2">
 										<button class="w-24 btn-outline-primary" data-testid="bulk-dialog-cancel" (click)="closeDialogs()">{{'Cancel' | translate}}</button>

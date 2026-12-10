@@ -475,6 +475,14 @@ export class UserStaffListComponent implements OnInit,AfterViewInit{
     return this.utility.hasPermission(['role.assign']);
   }
 
+  get canSelect(): boolean {
+    return this.utility.hasPermission(['user.edit', 'user.delete', 'role.assign']);
+  }
+
+  get canChangeStatus(): boolean {
+    return this.utility.hasPermission(['user.delete']);
+  }
+
   get allPageSelected(): boolean {
     return this.usersList.length > 0 && this.usersList.every((item) => this.selectedIds.has(item._id));
   }
@@ -508,7 +516,7 @@ export class UserStaffListComponent implements OnInit,AfterViewInit{
     this.editSchoolControl.reset();
     this.editStatusControl.reset();
     this.bulkDialog = kind;
-    if (kind === 'edit' && this.canAssignRole) this.userManagementService.getSchoolList(true, {}).subscribe((res: any) => (this.bulkSchoolOptions = res.data.results));
+    if (kind === 'edit' && this.canAssignRole) this.userManagementService.getSchoolList(false, {}).subscribe({ next: (res: any) => (this.bulkSchoolOptions = res.data.results), error: (err) => this.utility.handleError(err) });
   }
 
   confirmBulk() {
