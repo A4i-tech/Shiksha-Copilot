@@ -76,12 +76,29 @@ async def youtube_video_search(query: str, max_results: int) -> list[YouTubeVide
             "part": "snippet",
             "q": query,
             "type": "video",
-            "maxResults": max_results,
+            "maxResults": min(50, max_results * 3),
             "safeSearch": "strict",
+            "regionCode": "IN",
+            "relevanceLanguage": "en",
             "key": settings.youtube_api_key
         })
         data = await response.json()
-    return _youtube_process_response(data)
+        if data["items"]:
+            data["items"] = await _indian_english(client, data["items"])
+    return _youtube_process_response(data)[:max_results]
+
+
+async def _indian_english(client: aiohttp.ClientSession, items: list[dict]) -> list[dict]:
+    audio = await client.get("https://www.googleapis.com/youtube/v3/videos", params={
+        "part": "snippet", "id": ",".join(i["id"]["videoId"] for i in items), "key": settings.youtube_api_key})
+    langs = {i["id"]: i["snippet"].get("defaultAudioLanguage") for i in (await audio.json())["items"]}
+    origin = await client.get("https://www.googleapis.com/youtube/v3/channels", params={
+        "part": "snippet", "id": ",".join({i["snippet"]["channelId"] for i in items}), "key": settings.youtube_api_key})
+    country = {i["id"]: i["snippet"].get("country") for i in (await origin.json())["items"]}
+    return [i for i in items
+            if country.get(i["snippet"]["channelId"]) == "IN"
+            and (langs.get(i["id"]["videoId"]) or "en").split("-")[0] == "en"
+            and not any(0x0900 <= ord(c) <= 0x0DFF for c in i["snippet"]["title"])]
 
 
 def _wikimedia_process_response(data: dict) -> list[ImageSearchResult]:
