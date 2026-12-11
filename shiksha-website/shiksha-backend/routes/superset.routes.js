@@ -6,9 +6,8 @@ const { getPermission } = require("../helper/permission.helper.js");
 const { getSupersetAuth, resetSupersetAuth, runAnalyticsSql } = require("../helper/superset.helper.js");
 const AuditLog = require("../models/audit.log.model.js");
 const DashboardConfigDao = require("../dao/dashboard.config.dao.js");
-const SchoolDao = require("../dao/school.dao.js");
 const { grantedChartKeys, resolveDashboard, buildScope } = require("../helper/dashboard.helper.js");
-const { describeViewer, schoolIdsOf } = require("../helper/dashboard.viewer.js");
+const { buildViewer } = require("../helper/dashboard.viewer.js");
 const { refreshBoards } = require("../helper/dashboard.sync.js");
 const { saveBoard, chartsMismatch, undelegatable } = require("../helper/dashboard.boards.js");
 const { validateBoardSave } = require("../validations/dashboard.validation.js");
@@ -18,20 +17,8 @@ const SUPERSET_ADMIN_USERNAME = process.env.SUPERSET_ADMIN_USERNAME;
 const SUPERSET_ADMIN_PASSWORD = process.env.SUPERSET_ADMIN_PASSWORD;
 
 const dashboardConfigDao = new DashboardConfigDao();
-const schoolDao = new SchoolDao();
 
 const AXIOS_TIMEOUT_MS = 10_000;
-
-// Name, areas and roles for the dashboard header. A failure here must not stop the dashboard.
-async function dashboardViewer(user, boardChartKeys) {
-  try {
-    const schools = await schoolDao.getPlacesByIds(schoolIdsOf(user.roles));
-    return { name: user.identity.name, ...describeViewer(user.roles, boardChartKeys, schools) };
-  } catch (err) {
-    console.warn("[superset] dashboard header not built:", err.message);
-    return null;
-  }
-}
 
 function sql(value) {
   return `'${String(value).replaceAll("'", "''")}'`;
@@ -139,7 +126,7 @@ router.post("/superset/guest-token", isAuthenticated, requirePermission("analyti
       mobileDashboardUuid: mobileUuid,
       supersetUrl: SUPERSET_URL,
       scope: buildScope(analyticsGrants),
-      viewer: await dashboardViewer(mongoUser, boardChartKeys),
+      viewer: await buildViewer(mongoUser, analyticsGrants, boardChartKeys),
     });
   } catch (err) {
     const isTimeout = err.code === "ECONNABORTED";

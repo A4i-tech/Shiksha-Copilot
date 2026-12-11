@@ -9,14 +9,14 @@ interface GuestTokenResponse {
   mobileDashboardUuid: string | null;
   supersetUrl: string;
   scope: DashboardScope | null;
-  viewer?: DashboardViewer | null;
+  viewer: DashboardViewer | null;
 }
 
-// Who is looking at the dashboard, shown in its header. The areas are the ones the data is limited to.
 export interface DashboardViewer {
   name: string;
   roles: string[];
   areas: string[];
+  global: boolean;
 }
 
 export interface DashboardScope {
@@ -56,7 +56,7 @@ export class SupersetService {
       this.mobileDashboardUuid = res.mobileDashboardUuid;
       this.supersetUrl = res.supersetUrl;
       this.scope = res.scope;
-      this.viewer = res.viewer ?? null;
+      this.viewer = res.viewer;
       return res.token;
     });
   }

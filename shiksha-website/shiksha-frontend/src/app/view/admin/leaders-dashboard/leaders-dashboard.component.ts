@@ -4,7 +4,7 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { Subject, Subscription } from 'rxjs';
 import { SupersetService, BlockDrillRow } from 'src/app/core/services/superset.service';
 import { environment } from 'src/environments/environment';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import type { EmbeddedDashboard } from '@superset-ui/embedded-sdk';
 
 const MOBILE_BREAKPOINT = '(max-width: 768px)';
@@ -28,14 +28,12 @@ export class LeadersDashboardComponent implements OnInit, OnDestroy {
   drillLoading = false;
   drillError = '';
 
-  // "Telangana / Vikarabad / Vikarabad / ZPHS THORMAMIDI: Name (Role)". Both parts come from the backend, from the same data scope
-  // that limits the charts, so the header always matches what the viewer sees.
   get viewerLabel(): string {
     const viewer = this.supersetService.viewer;
     if (!viewer) return '';
-    const areas = viewer.areas.join('  |  ');
+    const areas = viewer.global ? this.translate.instant('All regions') : viewer.areas.join('  |  ');
     const roles = viewer.roles.join(', ');
-    const who = [viewer.name, roles && `(${roles})`].filter(Boolean).join(' ');
+    const who = viewer.name + (roles && ` (${roles})`);
     return [areas, who].filter(Boolean).join(': ');
   }
 
@@ -64,6 +62,7 @@ export class LeadersDashboardComponent implements OnInit, OnDestroy {
   constructor(
     private supersetService: SupersetService,
     private breakpointObserver: BreakpointObserver,
+    private translate: TranslateService,
   ) {}
 
   private get dashboardUuid(): string {

@@ -18,6 +18,11 @@ describe("resolveDashboard", () => {
     expect(console.warn).not.toHaveBeenCalled();
   });
 
+  it("returns the chart keys of the board, not the charts the user holds", () => {
+    const result = resolveDashboard(["a", "b", "c"], [board("small", ["a", "b"])]);
+    expect(result.chartKeys).toEqual(["a", "b"]);
+  });
+
   it("picks the largest subset and warns about charts the board lacks", () => {
     const result = resolveDashboard(["a", "b", "c"], [board("small", ["a"]), board("big", ["a", "b"])]);
     expect(result.desktopUuid).toBe("big");

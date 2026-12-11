@@ -25,4 +25,4 @@ function buildScope(grants) {
   return { state: dep.state ?? null, district: dep.district ?? null, block: dep.block ?? null };
 }
 
-module.exports = { grantedChartKeys, resolveDashboard, buildScope };
+module.exports = { CHART_PERMISSION_PREFIX, grantedChartKeys, resolveDashboard, buildScope };

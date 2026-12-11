@@ -10,8 +10,8 @@ class SchoolDao extends BaseDao {
 		return School.find(filters).sort(sort).lean().cursor({ batchSize: 100 });
 	}
 
-	async getPlacesByIds(ids) {
-		const schools = await School.find({ _id: { $in: ids } }).select("name state district block").lean();
+	async getByIds(ids) {
+		const schools = await School.find({ _id: { $in: ids }, isDeleted: false }).select("name state district block").lean();
 		return Object.fromEntries(schools.map((school) => [String(school._id), school]));
 	}
 

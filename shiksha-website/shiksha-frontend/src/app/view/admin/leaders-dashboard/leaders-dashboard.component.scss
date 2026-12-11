@@ -30,8 +30,6 @@
     color: var(--content-50);
   }
 
-  // Who and what area the dashboard is about. Takes the free room on the left and is cut with an ellipsis when too long;
-  // the full text is in the title.
   .viewer-label {
     display: block;
     flex: 1 1 auto;
@@ -42,17 +40,16 @@
     white-space: nowrap;
   }
 
-  span:not(.viewer-label) {
+  .viewer-label ~ span {
     flex-shrink: 0;
   }
 
   @media (max-width: 768px) {
     flex-wrap: wrap;
-    gap: 4px 0;
 
     .viewer-label {
       flex-basis: 100%;
-      margin-right: 0;
+      margin: 0 0 4px;
       white-space: normal;
     }
   }
