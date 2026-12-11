@@ -7,6 +7,7 @@ const { getSupersetAuth, resetSupersetAuth, runAnalyticsSql } = require("../help
 const AuditLog = require("../models/audit.log.model.js");
 const DashboardConfigDao = require("../dao/dashboard.config.dao.js");
 const { grantedChartKeys, resolveDashboard, buildScope } = require("../helper/dashboard.helper.js");
+const { buildViewer } = require("../helper/dashboard.viewer.js");
 const { refreshBoards } = require("../helper/dashboard.sync.js");
 const { saveBoard, chartsMismatch, undelegatable } = require("../helper/dashboard.boards.js");
 const { validateBoardSave } = require("../validations/dashboard.validation.js");
@@ -69,7 +70,7 @@ router.post("/superset/guest-token", isAuthenticated, requirePermission("analyti
       console.warn("[superset] no board holds the charts of user", uid, chartKeys.join(", "));
       return res.status(503).json({ error: "No dashboard board holds your charts. Ask an administrator to add a board that includes them." });
     }
-    const { desktopUuid, mobileUuid } = resolved;
+    const { desktopUuid, mobileUuid, chartKeys: boardChartKeys } = resolved;
 
     const { accessToken: adminToken, csrfToken, cookieHeader } = await getSupersetAuth();
 
@@ -125,6 +126,7 @@ router.post("/superset/guest-token", isAuthenticated, requirePermission("analyti
       mobileDashboardUuid: mobileUuid,
       supersetUrl: SUPERSET_URL,
       scope: buildScope(analyticsGrants),
+      viewer: await buildViewer(mongoUser, analyticsGrants, boardChartKeys),
     });
   } catch (err) {
     const isTimeout = err.code === "ECONNABORTED";

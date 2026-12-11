@@ -1,7 +1,14 @@
+// Real chart keys: the viewer header reads them through the permission config.
+const FIELD_CHARTS = ['content_type_mix', 'active_inactive_users'];
+const assignment = (name, scopeType, chartKeys, dep = null) => ({
+  role: { name, scopeType, isDeleted: false, permissions: ['analytics.view', ...chartKeys.map((key) => `analytics.chart.${key}`)] },
+  dep,
+});
+
 jest.mock('axios');
 jest.mock('../../../middlewares/auth.js', () => ({
   isAuthenticated: (req, res, next) => {
-    req.user = { _id: 'user-1', identity: { name: 'Test Leader' } };
+    req.user = global.testUser || { _id: 'user-1', identity: { name: 'Test Leader' }, roles: [assignment('Super Admin', 'GLOBAL', FIELD_CHARTS)] };
     req.permissions = global.testPermissions || [];
     next();
   },
@@ -15,7 +22,10 @@ jest.mock('../../../helper/dashboard.sync.js', () => ({ refreshBoards: jest.fn()
 jest.mock('../../../dao/dashboard.config.dao.js', () => class {
   findAllBoards() { return Promise.resolve(global.testBoards); }
 });
-jest.mock('../../../helper/permission.helper.js', () => ({ getPermission: jest.fn() }));
+jest.mock('../../../helper/permission.helper.js', () => ({ ...jest.requireActual('../../../helper/permission.helper.js'), getPermission: jest.fn() }));
+jest.mock('../../../dao/school.dao.js', () => class {
+  getByIds() { return Promise.resolve(global.testSchools || {}); }
+});
 jest.mock('../../../helper/superset.helper.js', () => ({
   getSupersetAuth: jest.fn(),
   resetSupersetAuth: jest.fn(),
@@ -58,6 +68,8 @@ describe('superset routes', () => {
     axios = require('axios');
     helper = require('../../../helper/superset.helper.js');
     boardsHelper = require('../../../helper/dashboard.boards.js');
+    delete global.testSchools;
+    delete global.testUser;
     AuditLog = require('../../../models/audit.log.model.js');
     ({ getPermission } = require('../../../helper/permission.helper.js'));
     helper.getSupersetAuth.mockResolvedValue({ accessToken: 't', csrfToken: 'c', cookieHeader: 'k' });
@@ -132,6 +144,39 @@ describe('superset routes', () => {
       expect(res.status).toBe(200);
       expect(res.body).toMatchObject({ token: 'guest-token-1', dashboardUuid: 'full-d', mobileDashboardUuid: 'full-m' });
       expect(resourceIds()).toEqual(['full-d', 'full-m']);
+    });
+
+    it('returns the viewer header, built from the roles of the user and the board that is shown', async () => {
+      global.testBoards = [{ boardKey: 'full', chartKeys: FIELD_CHARTS, desktopUuid: 'full-d', mobileUuid: null }];
+      global.testPermissions = charts(...FIELD_CHARTS);
+      getPermission.mockReturnValue([{ scopeType: 'GLOBAL' }]);
+      axios.post.mockResolvedValue({ data: { token: 'guest-token-1' } });
+
+      const res = await request(app).post('/api/superset/guest-token');
+
+      expect(res.body.viewer).toEqual({ name: 'Test Leader', roles: ['Super Admin'], areas: [], global: true });
+    });
+
+    it('names only the roles that hold a chart of the field board when the user holds one chart', async () => {
+      global.testBoards = [{ boardKey: 'field', chartKeys: [FIELD_CHARTS[0]], desktopUuid: 'field-d', mobileUuid: null }];
+      global.testPermissions = charts(FIELD_CHARTS[0]);
+      global.testUser = {
+        _id: 'user-1',
+        identity: { name: 'Test Leader' },
+        roles: [assignment('Head Master', 'SCHOOL', [FIELD_CHARTS[0]], 's1'), assignment('Auditor', 'DISTRICT', [FIELD_CHARTS[1]], { state: 'Telangana', district: 'Vikarabad' })],
+      };
+      global.testSchools = { s1: { name: 'ZPHS THORMAMIDI', state: 'Telangana', district: 'Vikarabad', block: 'Vikarabad' } };
+      getPermission.mockReturnValue([{ scopeType: 'SCHOOL', dep: 's1' }]);
+      axios.post.mockResolvedValue({ data: { token: 'guest-token-1' } });
+
+      const res = await request(app).post('/api/superset/guest-token');
+
+      expect(res.body.viewer).toEqual({
+        name: 'Test Leader',
+        roles: ['Head Master'],
+        areas: ['Telangana / Vikarabad / Vikarabad / ZPHS THORMAMIDI', 'Telangana / Vikarabad'],
+        global: false,
+      });
     });
 
     it('syncs the boards once more when none holds the charts, then uses the new board', async () => {

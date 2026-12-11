@@ -4,7 +4,7 @@ import { BreakpointObserver } from '@angular/cdk/layout';
 import { Subject, Subscription } from 'rxjs';
 import { SupersetService, BlockDrillRow } from 'src/app/core/services/superset.service';
 import { environment } from 'src/environments/environment';
-import { TranslateModule } from '@ngx-translate/core';
+import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import type { EmbeddedDashboard } from '@superset-ui/embedded-sdk';
 
 const MOBILE_BREAKPOINT = '(max-width: 768px)';
@@ -27,6 +27,15 @@ export class LeadersDashboardComponent implements OnInit, OnDestroy {
   drillBlocks: BlockDrillRow[] = [];
   drillLoading = false;
   drillError = '';
+
+  get viewerLabel(): string {
+    const viewer = this.supersetService.viewer;
+    if (!viewer) return '';
+    const areas = viewer.global ? this.translate.instant('All regions') : viewer.areas.join('  |  ');
+    const roles = viewer.roles.join(', ');
+    const who = viewer.name + (roles && ` (${roles})`);
+    return [areas, who].filter(Boolean).join(': ');
+  }
 
   get syncTimeAgo(): string {
     if (!this.lastSyncAt) return '';
@@ -53,6 +62,7 @@ export class LeadersDashboardComponent implements OnInit, OnDestroy {
   constructor(
     private supersetService: SupersetService,
     private breakpointObserver: BreakpointObserver,
+    private translate: TranslateService,
   ) {}
 
   private get dashboardUuid(): string {

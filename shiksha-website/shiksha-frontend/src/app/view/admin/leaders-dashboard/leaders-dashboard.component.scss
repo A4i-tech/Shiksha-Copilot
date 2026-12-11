@@ -29,6 +29,30 @@
     font-style: italic;
     color: var(--content-50);
   }
+
+  .viewer-label {
+    display: block;
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-right: 16px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .viewer-label ~ span {
+    flex-shrink: 0;
+  }
+
+  @media (max-width: 768px) {
+    flex-wrap: wrap;
+
+    .viewer-label {
+      flex-basis: 100%;
+      margin: 0 0 4px;
+      white-space: normal;
+    }
+  }
 }
 
 .superset-mount {
