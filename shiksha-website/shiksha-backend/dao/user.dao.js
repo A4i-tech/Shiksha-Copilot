@@ -69,6 +69,10 @@ class UserDao extends BaseDao {
 		return user;
 	}
 
+	async getByIds(userIds) {
+		return User.find({ _id: { $in: userIds } }).populate("roles.role");
+	}
+
 	async getByPhone(phone, includeSecrets) {
 		try {
 			let query = User.findOne({ "identity.phone": phone }).populate("roles.role")

@@ -179,10 +179,11 @@ class UserManager extends BaseManager {
     const superuser = actor.roles.some((assignment) => !assignment.role.isDeleted && assignment.role.isSuperUser);
     const affectedIds = [];
     const failed = [];
+    const users = new Map((await this.dao.getByIds(ids)).map((found) => [String(found._id), found]));
     for (const userId of ids) {
       try {
         if (userId === String(actor._id)) throw new AppError("You cannot change your own account. Ask another admin to do it.", 403);
-        const user = await this.dao.getById(userId);
+        const user = users.get(userId);
         if (!user || !superuser && !await canManageUser(grants, permission, user)) throw new AppError("No user in your scope matches this entry. Refresh the list and try again.", 404);
         if (!user.profiles.teacher) throw new AppError("This user is not a teacher. Change this account on the user page instead.", 400);
         await apply(user);
