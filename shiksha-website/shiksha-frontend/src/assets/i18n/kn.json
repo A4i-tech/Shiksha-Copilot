@@ -1038,5 +1038,14 @@
   "{{singular}} sent back to draft": "{{singular}} ಮತ್ತೆ ಡ್ರಾಫ್ಟ್‌ಗೆ ಕಳುಹಿಸಲಾಗಿದೆ",
   "{{singular}} added successfully": "{{singular}} ಯಶಸ್ವಿಯಾಗಿ ಸೇರಿಸಲಾಗಿದೆ",
   "{{singular}} updated successfully": "{{singular}} ಯಶಸ್ವಿಯಾಗಿ ನವೀಕರಿಸಲಾಗಿದೆ",
-  "Resource plan": "ಸಂಪನ್ಮೂಲ ಯೋಜನೆ"
+  "Resource plan": "ಸಂಪನ್ಮೂಲ ಯೋಜನೆ",
+  "Generate New Content": "ಹೊಸ ವಿಷಯವನ್ನು ರಚಿಸಿ",
+  "Generate New Lesson Plan": "ಹೊಸ ಪಾಠ ಯೋಜನೆಯನ್ನು ರಚಿಸಿ",
+  "Write the period plan for an assigned chapter": "ನಿಯೋಜಿತ ಅಧ್ಯಾಯಕ್ಕಾಗಿ ಪಿರಿಯಡ್ ಯೋಜನೆಯನ್ನು ಬರೆಯಿರಿ",
+  "includes activities, examples, extra questions": "ಚಟುವಟಿಕೆಗಳು, ಉದಾಹರಣೆಗಳು, ಹೆಚ್ಚುವರಿ ಪ್ರಶ್ನೆಗಳನ್ನು ಒಳಗೊಂಡಿದೆ",
+  "what to teach in one class": "ಒಂದು ತರಗತಿಯಲ್ಲಿ ಏನು ಕಲಿಸಬೇಕು",
+  "classroom-ready slides with images": "ಚಿತ್ರಗಳೊಂದಿಗೆ ತರಗತಿಗೆ ಸಿದ್ಧವಾದ ಸ್ಲೈಡ್‌ಗಳು",
+  "You can create {{count}} types of content:": "ನೀವು {{count}} ರೀತಿಯ ವಿಷಯವನ್ನು ರಚಿಸಬಹುದು:",
+  "You can create 1 type of content:": "ನೀವು 1 ರೀತಿಯ ವಿಷಯವನ್ನು ರಚಿಸಬಹುದು:",
+  "Presentation": "ಪ್ರೆಸೆಂಟೇಶನ್"
 }

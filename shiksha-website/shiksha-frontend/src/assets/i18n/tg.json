@@ -1091,5 +1091,14 @@
   "{{singular}} sent back to draft": "{{singular}} తిరిగి డ్రాఫ్ట్‌కు పంపబడింది",
   "{{singular}} added successfully": "{{singular}} విజయవంతంగా చేర్చబడింది",
   "{{singular}} updated successfully": "{{singular}} విజయవంతంగా నవీకరించబడింది",
-  "Resource plan": "వనరుల ప్రణాళిక"
+  "Resource plan": "వనరుల ప్రణాళిక",
+  "Generate New Content": "కొత్త కంటెంట్‌ను రూపొందించండి",
+  "Generate New Lesson Plan": "కొత్త పాఠ్య ప్రణాళికను రూపొందించండి",
+  "Write the period plan for an assigned chapter": "కేటాయించిన అధ్యాయం కోసం పీరియడ్ ప్రణాళికను రాయండి",
+  "includes activities, examples, extra questions": "కార్యకలాపాలు, ఉదాహరణలు, అదనపు ప్రశ్నలు ఉంటాయి",
+  "what to teach in one class": "ఒక తరగతిలో ఏమి బోధించాలి",
+  "classroom-ready slides with images": "చిత్రాలతో తరగతికి సిద్ధంగా ఉన్న స్లైడ్‌లు",
+  "You can create {{count}} types of content:": "మీరు {{count}} రకాల కంటెంట్‌ను సృష్టించవచ్చు:",
+  "You can create 1 type of content:": "మీరు 1 రకం కంటెంట్‌ను సృష్టించవచ్చు:",
+  "Presentation": "ప్రెజెంటేషన్"
 }
