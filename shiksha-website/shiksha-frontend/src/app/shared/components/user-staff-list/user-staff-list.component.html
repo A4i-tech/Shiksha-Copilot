@@ -26,6 +26,18 @@
 							class="btn-outline-primary h-9 w-full sm:w-auto">
 							<span class="text-nowrap">{{'Change Role' | translate}}</span>
 					</button>
+					<button (click)="openBulkDialog('edit')" [hasPermission]="['user.edit']"
+							*ngIf="getType()?.type === 'user'" data-testid="bulk-edit-btn"
+							[disabled]="!selectedIds.size"
+							class="btn-outline-primary h-9 w-full sm:w-auto">
+							<span class="text-nowrap">{{'Edit Selected' | translate}}</span>
+					</button>
+					<button (click)="openBulkDialog('delete')" [hasPermission]="['user.delete']"
+							*ngIf="getType()?.type === 'user'" data-testid="bulk-delete-btn"
+							[disabled]="!selectedIds.size"
+							class="btn-outline-primary h-9 w-full sm:w-auto">
+							<span class="text-nowrap">{{'Delete Selected' | translate}}</span>
+					</button>
 					<button [hasPermission]="['user.create']"
 							class="btn-primary h-9 w-full sm:w-auto" (click)="openAddUserFormComp()">
 							<div class="flex items-center justify-center gap-2">
@@ -141,7 +153,7 @@
 						<div *ngIf="!usersList || usersList.length === 0" class="text-center text-content-60 py-4 border rounded-xl">{{'No items found' | translate}}</div>
 						<div *ngFor="let item of usersList; let i = index" class="rounded-xl border p-4 bg-white shadow-sm">
 								<div class="flex items-start justify-between gap-3">
-										<input *ngIf="getType()?.type === 'user'" [hasPermission]="['role.assign']" type="checkbox" class="mt-1 h-4 w-4 shrink-0"
+										<input *ngIf="getType()?.type === 'user'" [hasPermission]="['user.edit','user.delete','role.assign']" type="checkbox" class="mt-1 h-4 w-4 shrink-0"
 													[attr.data-testid]="'select-user-card-' + item._id"
 													[attr.aria-label]="('Select teacher' | translate) + ' ' + item.identity.name"
 													[checked]="selectedIds.has(item._id)" (change)="toggleSelected(item._id, $any($event.target).checked)">
@@ -226,8 +238,8 @@
 							<table class="table-auto min-w-[900px] w-full border mt-3 rounded-lg text-content" aria-label="User list">
 							<thead>
 									<tr class="bg-primary-60 rounded-lg border-b">
-												<th *ngIf="getType()?.type === 'user' && canAssignRole" class="text-left p-4 rounded border-r text-sm text-content w-10">
-														<input [hasPermission]="['role.assign']" type="checkbox" class="h-4 w-4" data-testid="select-all-users"
+												<th *ngIf="getType()?.type === 'user' && canSelect" class="text-left p-4 rounded border-r text-sm text-content w-10">
+														<input [hasPermission]="['user.edit','user.delete','role.assign']" type="checkbox" class="h-4 w-4" data-testid="select-all-users"
 																[attr.aria-label]="'Select all teachers on this page' | translate"
 																[checked]="allPageSelected" (change)="toggleSelectAll($any($event.target).checked)">
 												</th>
@@ -236,12 +248,12 @@
 							</thead>
 							<tbody>                 
 									<tr *ngIf="!usersList || usersList.length === 0">
-											<td [attr.colspan]="getType()?.type === 'user' ? (canAssignRole ? 8 : 7) : 5" class="text-center text-content-60 py-2">{{'No items found' | translate}}</td>
+											<td [attr.colspan]="getType()?.type === 'user' ? (canSelect ? 8 : 7) : 5" class="text-center text-content-60 py-2">{{'No items found' | translate}}</td>
 									</tr>
 									<ng-container>
 									<tr *ngFor="let item of usersList; let i = index" class="border-b">
-												<td *ngIf="getType()?.type === 'user' && canAssignRole" class="text-sm p-4 border-r w-10">
-														<input [hasPermission]="['role.assign']" type="checkbox" class="h-4 w-4"
+												<td *ngIf="getType()?.type === 'user' && canSelect" class="text-sm p-4 border-r w-10">
+														<input [hasPermission]="['user.edit','user.delete','role.assign']" type="checkbox" class="h-4 w-4"
 																[attr.data-testid]="'select-user-' + item._id"
 																[attr.aria-label]="('Select teacher' | translate) + ' ' + item.identity.name"
 																[checked]="selectedIds.has(item._id)" (change)="toggleSelected(item._id, $any($event.target).checked)">
@@ -333,6 +345,35 @@
 								(downloadExcelTemplate)="excelDownloadService.downloadTemplate('teacher_role')"></app-upload-popup>
 			</app-modal>
 
+				<app-modal *ngIf="bulkDialog">
+						<div role="dialog" aria-modal="true" aria-labelledby="bulk-dialog-title" data-testid="bulk-dialog">
+								<h1 id="bulk-dialog-title" class="font-bold text-[20px] text-content mb-4">{{(bulkDialog === 'delete' ? 'Delete Selected' : 'Edit Selected') | translate}}</h1>
+								<p class="text-sm text-content-60 mb-3" data-testid="bulk-dialog-count">{{ selectedIds.size }} {{'teachers selected' | translate}}</p>
+								<p *ngIf="bulkDialog === 'delete'" class="text-sm text-content mb-3" data-testid="bulk-delete-warning">{{'Delete the selected teachers? They lose access to the app.' | translate}}</p>
+								<ng-container *ngIf="bulkDialog === 'edit'">
+										<ng-container *ngIf="canAssignRole">
+										<label for="bulk-edit-school" class="block text-sm text-content-60 mb-1">{{'New school' | translate}}</label>
+										<select id="bulk-edit-school" [formControl]="editSchoolControl" class="w-full h-10 px-3 border rounded bg-white text-content mb-3" data-testid="bulk-edit-school">
+												<option [ngValue]="null">{{'No change' | translate}}</option>
+												<option *ngFor="let school of bulkSchoolOptions" [ngValue]="school._id">{{ school.name }}</option>
+										</select>
+										</ng-container>
+										<ng-container *ngIf="canChangeStatus">
+											<label for="bulk-edit-status" class="block text-sm text-content-60 mb-1">{{'New status' | translate}}</label>
+										<select id="bulk-edit-status" [formControl]="editStatusControl" class="w-full h-10 px-3 border rounded bg-white text-content" data-testid="bulk-edit-status">
+												<option [ngValue]="null">{{'No change' | translate}}</option>
+												<option [ngValue]="true">{{'Active' | translate}}</option>
+												<option [ngValue]="false">{{'Inactive' | translate}}</option>
+										</select>
+										</ng-container>
+								</ng-container>
+								<div class="mt-8 flex items-center justify-end gap-2">
+										<button class="w-24 btn-outline-primary" data-testid="bulk-dialog-cancel" (click)="closeDialogs()">{{'Cancel' | translate}}</button>
+										<button class="btn-primary w-24" data-testid="bulk-dialog-confirm" [disabled]="submittingRole || (bulkDialog === 'edit' && !editSchoolControl.value && editStatusControl.value === null)" (click)="confirmBulk()">{{'Confirm' | translate}}</button>
+								</div>
+						</div>
+				</app-modal>
+
 				<app-modal *ngIf="showRoleDialog">
 						<div role="dialog" aria-modal="true" aria-labelledby="change-role-title" data-testid="change-role-dialog">
 								<h1 id="change-role-title" class="font-bold text-[20px] text-content mb-4">{{'Change Role' | translate}}</h1>
@@ -343,7 +384,7 @@
 										<option *ngFor="let role of userRolesDropdownOptions" [ngValue]="role._id">{{ role.name }}</option>
 								</select>
 								<div class="mt-8 flex items-center justify-end gap-2">
-										<button class="w-24 btn-outline-primary" data-testid="change-role-cancel" (click)="closeRoleDialog()">{{'Cancel' | translate}}</button>
+										<button class="w-24 btn-outline-primary" data-testid="change-role-cancel" (click)="closeDialogs()">{{'Cancel' | translate}}</button>
 										<button class="btn-primary w-24" data-testid="change-role-confirm" [disabled]="!roleControl.value || submittingRole" (click)="confirmRoleChange()">{{'Confirm' | translate}}</button>
 								</div>
 						</div>

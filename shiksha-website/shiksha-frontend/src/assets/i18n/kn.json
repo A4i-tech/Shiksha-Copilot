@@ -1038,5 +1038,11 @@
   "{{singular}} sent back to draft": "{{singular}} ಮತ್ತೆ ಡ್ರಾಫ್ಟ್‌ಗೆ ಕಳುಹಿಸಲಾಗಿದೆ",
   "{{singular}} added successfully": "{{singular}} ಯಶಸ್ವಿಯಾಗಿ ಸೇರಿಸಲಾಗಿದೆ",
   "{{singular}} updated successfully": "{{singular}} ಯಶಸ್ವಿಯಾಗಿ ನವೀಕರಿಸಲಾಗಿದೆ",
-  "Resource plan": "ಸಂಪನ್ಮೂಲ ಯೋಜನೆ"
+  "Resource plan": "ಸಂಪನ್ಮೂಲ ಯೋಜನೆ",
+  "Edit Selected": "ಆಯ್ದವುಗಳನ್ನು ಸಂಪಾದಿಸಿ",
+  "Delete Selected": "ಆಯ್ದವುಗಳನ್ನು ಅಳಿಸಿ",
+  "Delete the selected teachers? They lose access to the app.": "ಆಯ್ದ ಶಿಕ್ಷಕರನ್ನು ಅಳಿಸಬೇಕೆ? ಅವರು ಆ್ಯಪ್ ಪ್ರವೇಶ ಕಳೆದುಕೊಳ್ಳುತ್ತಾರೆ.",
+  "New school": "ಹೊಸ ಶಾಲೆ",
+  "New status": "ಹೊಸ ಸ್ಥಿತಿ",
+  "No change": "ಬದಲಾವಣೆ ಇಲ್ಲ"
 }
