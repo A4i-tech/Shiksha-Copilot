@@ -62,7 +62,7 @@ jobs:
           QDRANT_API_KEY: dummy-qdrant-key
         run: |
           for i in 1 2 3; do
-            poetry install && break
+            poetry install --extras "nats azure-queue" && break
             if [ "$i" -eq 3 ]; then
               echo "::error::poetry install failed after 3 attempts" >&2
               exit 1
