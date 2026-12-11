@@ -11,7 +11,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TranslateModule } from '@ngx-translate/core';
 import { of } from 'rxjs';
 
-import { CURATOR_HIDDEN_FIELDS } from '../content-management.config';
+import { CONTENT_ENTITIES, CURATOR_HIDDEN_FIELDS } from '../content-management.config';
 import { ContentEditComponent } from './content-edit.component';
 
 describe('ContentEditComponent', () => {
@@ -66,6 +66,14 @@ describe('ContentEditComponent', () => {
     component.cancel();
 
     expect(navigateSpy).toHaveBeenCalledWith(['/content-management', 'chapters']);
+  });
+
+  it('refuses a new lesson plan that has neither a chapter nor a new chapter name', () => {
+    component.config = CONTENT_ENTITIES.find((entity) => entity.key === 'lesson-plans')!;
+
+    component.save();
+
+    httpMock.expectNone((r) => r.method === 'POST');
   });
 });
 
@@ -353,6 +361,31 @@ describe('ContentEditComponent (curator mode)', () => {
     expect(saveButtons().every((button) => button.disabled)).toBeTrue();
   });
 
+  it('scrolls to a section when its sidebar title is clicked', () => {
+    readyNewPlan();
+    const target = document.getElementById('section-engage')!;
+    const scroll = spyOn(target, 'scrollIntoView');
+
+    (page().querySelector('[data-testid="section-sidebar"] button') as HTMLButtonElement).click();
+
+    expect(scroll).toHaveBeenCalled();
+  });
+
+  it('shows the missing layout message and hides the sections when no template matches', () => {
+    setup('new');
+    spyOn(TestBed.inject(ToastrService), 'error');
+    flushChapter('draft');
+    flushTemplate([]);
+    fixture.detectChanges();
+
+    expect(page().querySelector('[data-testid="template-error"]')!.textContent).toContain('layout is set up for CBSE, english, class 8, Science');
+    expect(page().querySelector('[data-testid="section-engage"]')).toBeNull();
+    expect(page().querySelector('[data-testid="section-sidebar"]')).toBeNull();
+    expect(page().querySelector('.content-edit-form fieldset')).toBeNull();
+    expect(page().querySelector('[data-testid="cancel-btn"]')).not.toBeNull();
+    expect(page().textContent).not.toContain('Send for review');
+  });
+
   it('sends a new plan with a subtopic back to the selection screen on Cancel', () => {
     readyNewPlan();
 
@@ -399,14 +432,13 @@ describe('ContentEditComponent (curator mode)', () => {
 
   it('shows an error that names the chapter when no template exists', () => {
     setup('new');
-    const errorSpy = spyOn(TestBed.inject(ToastrService), 'error');
     flushChapter('draft');
     flushTemplate([]);
 
     fixture.detectChanges();
 
-    expect(errorSpy.calls.mostRecent().args[0]).toContain('CBSE, english, class 8, Science');
-    expect(saveButtons().every((button) => button.disabled)).toBeTrue();
+    expect(page().querySelector('[data-testid="template-error"]')!.textContent).toContain('CBSE, english, class 8, Science');
+    expect(page().textContent).not.toContain('Save as draft');
   });
 
   it('Send for review saves the record, then submits the chapter', () => {

@@ -29,8 +29,12 @@ function duplicates(values) {
 	return [...repeated];
 }
 
+// an admin row names its chapter by id, or by a new name that the upload creates
+const chapterRefRow = Joi.object({ chapterName: Joi.string().trim().min(1) }).or("chapterId", "chapterName").unknown();
+
 module.exports = {
 	objectId,
+	chapterRefRow,
 	textProblem,
 	duplicates,
 };

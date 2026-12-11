@@ -15,7 +15,7 @@ const MasterResourceDao = require("../dao/master.resource.dao");
 const mongoose = require("mongoose");
 const Chapter = require("../models/chapter.model");
 const MasterSubject = require("../models/master.subject.model");
-const { CONTENT_STATUS, CHAPTER_ACCEPTS_CONTENT } = require("../constants/content-status");
+const { CONTENT_STATUS, CHAPTER_ACCEPTS_CONTENT, APPROVABLE_FROM_DRAFT } = require("../constants/content-status");
 const { sortDataBySubTopics, restructureCheckListforLLM, getSemester, formatSubject, formatSections, oldFormatStructuredData } = require("../helper/formatter");
 const logger = require("../config/loggers");
 const { post5ETables } = require("../services/copilot.bot.service");
@@ -36,6 +36,7 @@ const {
 } = require("../helper/formatter");
 const compareChapter = require("../helper/chapter.helper");
 const { assertRegeneratedAccess } = require("../helper/regenerated.access.helper");
+const ChapterManager = require("./chapter.manager");
 const LessonPlanTemplate = require("../models/lesson.plan.template.model");
 const School = require("../models/school.model");
 const { schoolDependency } = require("../helper/permission.helper");
@@ -56,6 +57,7 @@ class MasterLessonManger extends BaseManager {
 		this.teacherLessonPlanDao = new TeacherLessonPlanDao();
 		this.regenerateResourceLog = new RegeneratedLessonResourceDao();
 		this.chapterDao = new ChapterDao();
+		this.chapterManager = new ChapterManager();
 		this.masterSubjectDao = new MasterSubjectDao();
 		this.userDao = new UserDao();
 		this.regeneratedLessonResourceDao = new RegeneratedLessonResourceDao()
@@ -969,7 +971,7 @@ class MasterLessonManger extends BaseManager {
 		};
 	}
 
-	async bulkUpload(lessonPlans, dryRun = false, userId) {
+	async bulkUpload(lessonPlans, dryRun = false, userId, createMissingChapter = false) {
 		try {
 			if (!Array.isArray(lessonPlans) || lessonPlans.length === 0) {
 				return formatApiReponse(
@@ -977,6 +979,10 @@ class MasterLessonManger extends BaseManager {
 					"lessonPlans must be a non-empty array.",
 					{}
 				);
+			}
+
+			if (createMissingChapter) {
+				lessonPlans = await this.chapterManager.createMissingChapters(lessonPlans, dryRun, userId);
 			}
 
 			// chapterId can be a chapter _id or its topics, resolved by board, medium and class.
@@ -1056,7 +1062,8 @@ class MasterLessonManger extends BaseManager {
 						identity: lessonPlan?.name ?? "",
 						chapterId: lessonPlans[index]?.chapterId ?? "",
 						errors: [
-							`chapterId "${lessonPlans[index]?.chapterId}" matches no chapter for board "${lessonPlan?.board}", medium "${lessonPlan?.medium}" and class ${lessonPlan?.class}. Give the chapter's id, or its exact name.`,
+							lessonPlan.chapterProblem ??
+								`chapterId "${lessonPlans[index]?.chapterId}" matches no chapter for board "${lessonPlan?.board}", medium "${lessonPlan?.medium}", class ${lessonPlan?.class} and subject "${lessonPlan?.subject}". Give the chapter's id, or its exact name.`,
 						],
 						warnings: [],
 					};
@@ -1204,9 +1211,17 @@ class MasterLessonManger extends BaseManager {
 		return `the lesson plan ${lessonPlan._id} for the same chapter and subtopics`;
 	}
 
+	get _approvableStatuses() {
+		return APPROVABLE_FROM_DRAFT;
+	}
+
+	async approve(req) {
+		return (await this.chapterManager.approvalBlockedByChapter(MasterLesson, req.params.id, "lesson plan")) || super.approve(req);
+	}
+
 	_approveTransition(lessonPlan) {
 		return MasterLesson.findOneAndUpdate(
-			{ _id: lessonPlan._id, status: CONTENT_STATUS.UNDER_REVIEW, isDeleted: true },
+			{ _id: lessonPlan._id, status: { $in: this._approvableStatuses }, isDeleted: true },
 			{ $set: { status: CONTENT_STATUS.APPROVED, isDeleted: false } },
 			{ new: true }
 		);

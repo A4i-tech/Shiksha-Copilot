@@ -57,6 +57,7 @@ export class ContentEditComponent implements OnInit, OnDestroy {
   subTopic = '';
   private newRecordFields?: NewRecordFields;
   templatePending = false;
+  templateError = '';
 
   /** form value of each field, as the control shows it */
   formValues: { [field: string]: any } = {};
@@ -234,6 +235,7 @@ export class ContentEditComponent implements OnInit, OnDestroy {
 
   private loadSectionTemplate(chapter: CurationChapter): void {
     this.templatePending = true;
+    this.templateError = '';
     this.subscriptions.push(
       this.contentGenerationService
         .getSectionTemplate(chapter, this.isPlan ? 'lesson_plan' : 'lesson_resource')
@@ -244,10 +246,20 @@ export class ContentEditComponent implements OnInit, OnDestroy {
             this.formValues[this.sectionsField] = sections;
             if (this.isCreate) this.newRecordFields = this.buildNewRecordFields(chapter, template._id);
           },
-          error: (err: any) =>
-            err instanceof Error ? this.utilityService.showError(err.message) : this.utilityService.handleError(err),
+          error: (err: any) => {
+            if (err instanceof Error) return this.utilityService.showError(err.message);
+            if (err.status === 404) {
+              this.templateError = err.error.message;
+              return;
+            }
+            this.utilityService.handleError(err);
+          },
         })
     );
+  }
+
+  scrollToSection(id: string): void {
+    document.getElementById(`section-${id}`)!.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   fieldType(field: ContentField): ContentFieldType {
@@ -412,6 +424,10 @@ export class ContentEditComponent implements OnInit, OnDestroy {
 
       body[field.field] = value;
     });
+
+    if (this.visibleFields.some((field) => field.field === 'chapterName') && !body['chapterId'] && !body['chapterName']) {
+      missing.push(`${this.translateService.instant('Chapter')} / ${this.translateService.instant('New chapter name')}`);
+    }
 
     if (Object.keys(this.fieldErrors).length) return null;
 
