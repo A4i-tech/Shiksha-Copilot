@@ -7,7 +7,11 @@ const dotenv = require("dotenv");
 dotenv.config();
 
 const appInsights = require("applicationinsights");
-appInsights.setup().start();
+const { requestContext, identitySpanProcessor, identityLogRecordProcessor } = require("./config/telemetry.identity");
+appInsights
+	.setup()
+	.setAzureMonitorOptions({ spanProcessors: [identitySpanProcessor], logRecordProcessors: [identityLogRecordProcessor] })
+	.start();
 appInsights.defaultClient.context.tags[appInsights.defaultClient.context.keys.cloudRole] = "shiksha-backend";
 
 const express = require("express");
@@ -52,6 +56,7 @@ const analyticsRoutes = require('./routes/analytics.routes.js');
 const app = express();
 app.disable("x-powered-by");
 app.set("trust proxy", 1); // trust Azure ingress/LB for HTTPS detection
+app.use(requestContext);
 
 const allowedOrigins = process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(",") : [/^http:\/\/localhost:\d+$/];
 app.use(cors({ origin: allowedOrigins, optionsSuccessStatus: 200 }));
