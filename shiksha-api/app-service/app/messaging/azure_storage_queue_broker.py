@@ -142,8 +142,7 @@ class AzureStorageQueueBroker:
                 found = True
                 envelope = _parse(msg.content)
                 if envelope is None:
-                    logger.error("Invalid message on %s moved to the poison queue: %r", queue, msg.content)
-                    await self._client(self._poison(queue)).send_message(msg.content)
+                    logger.error("Invalid message on %s deleted: %r", queue, msg.content)
                     await client.delete_message(msg.id, msg.pop_receipt)
                     continue
                 if msg.dequeue_count > self.max_deliver:
@@ -169,11 +168,8 @@ class AzureStorageQueueBroker:
                 max_messages=1, visibility_timeout=math.ceil(self.ack_wait)
             ):
                 found = True
-                envelope = _parse(msg.content)
-                if envelope is None:
-                    logger.error("Dead letter on %s is invalid: %r", queue, msg.content)
-                else:
-                    yield DeadLetter(envelope.message, envelope.delivered)
+                envelope = _Envelope.model_validate_json(msg.content)
+                yield DeadLetter(envelope.message, envelope.delivered)
                 await client.delete_message(msg.id, msg.pop_receipt)
             if not found:
                 await asyncio.sleep(POLL_SECONDS)
