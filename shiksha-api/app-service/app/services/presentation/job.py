@@ -159,7 +159,7 @@ class JobManager:
             await self.delete(job)
             return
         doc = await self._apply(
-            {"id": str(job_id), "status": {"$ne": "complete"}},
+            {"id": str(job_id), "status": {"$ne": "complete"}, "cancel_requested": {"$ne": True}},
             error_fields(message, message, deliveries, time.time(), False),
             ["lease_owner"],
         )

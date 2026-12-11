@@ -5,7 +5,8 @@ import signal
 from langfuse import get_client
 
 from app.config import settings
-from app.services.presentation.consumer import make_broker, run_jobs
+from app.services.presentation.consumer import make_broker
+from app.services.presentation.consumer import run_jobs
 from app.services.presentation.service import new_default
 
 logger = logging.getLogger(__name__)

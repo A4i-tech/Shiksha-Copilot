@@ -145,28 +145,11 @@ async def test_ack_on_other_http_error_reraises():
 
 
 @pytest.mark.parametrize("content", ["[]", "null", "not json"])
-async def test_fetch_moves_invalid_message_to_poison_queue(content):
+async def test_fetch_deletes_invalid_message_without_poisoning(content):
     main, poison = client(raw(content=content)), client()
     assert await broker_with(**{"pres-jobs": main, "pres-jobs-poison": poison}).fetch("pres.jobs", 0) is None
-    poison.send_message.assert_awaited_once_with(content)
+    poison.send_message.assert_not_awaited()
     main.delete_message.assert_awaited_once_with("id1", "r1")
-
-
-async def test_dead_letters_drops_invalid_message(monkeypatch):
-    monkeypatch.setattr("app.messaging.azure_storage_queue_broker.POLL_SECONDS", 0.01)
-    poison = client()
-    batches = iter([[raw(content="[]")], [raw(content=body(delivered=4))]])
-
-    async def receive(**_):
-        for item in next(batches, []):
-            yield item
-
-    poison.receive_messages = receive
-    dead = broker_with(**{"pres-jobs-poison": poison}).dead_letters("pres.jobs")
-    letter = await asyncio.wait_for(anext(dead), 1)
-    await dead.aclose()
-    assert letter.num_delivered == 4
-    poison.delete_message.assert_any_await("id1", "r1")
 
 
 async def test_dead_letters_yields_from_poison_queue():

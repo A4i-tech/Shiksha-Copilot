@@ -183,6 +183,7 @@ async def run_jobs(service: PresentationService, broker, stop: asyncio.Event) ->
         )
     finally:
         liveness.cancel()
+        await asyncio.gather(liveness, return_exceptions=True)
 
 
 def worker_alive(jobs: JobManager) -> Callable[[], bool]:
