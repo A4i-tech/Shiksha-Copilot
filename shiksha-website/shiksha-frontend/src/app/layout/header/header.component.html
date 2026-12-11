@@ -4,8 +4,10 @@
   <button
     class="p-2 rounded-md lg:hidden"
     type="button"
-    (click)="openSidebar()"
+    #navToggle
+    (click)="openSidebar(navToggle)"
     aria-label="Open navigation menu"
+    aria-controls="main-navigation"
     [attr.aria-expanded]="sidebarService.sidebarOpen() ? 'true' : 'false'"
   >
     <svg

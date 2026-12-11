@@ -4,6 +4,8 @@
   (click)="closeSidebar($event)"
 >
   <nav
+    #drawer
+    id="main-navigation"
     class="grid sidebar p-4 top-0 bottom-0 left-0 w-[270px] bg-white fixed z-[999] lg:static h-full overflow-y-auto"
     [ngClass]="isSidebarOpen ? 'show' : 'hide'"
     aria-label="Main navigation"
@@ -11,12 +13,16 @@
     <div class="text-shade-80 text-xl min-h-0">
       <div class="p-2.5 pl-0 mt-1 flex items-center rounded-md">
         <img src="assets/images/logo.svg" alt="" class="logo" />
-        <img
-          src="assets/icons/E remove.svg"
-          alt="remove"
-          class="ml-auto block lg:hidden"
+        <button
+          #closeButton
+          type="button"
+          aria-label="Close navigation menu"
+          data-testid="sidebar-close-btn"
+          class="ml-auto block lg:hidden rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-100"
           (click)="closeSidebar($event)"
-        />
+        >
+          <img src="assets/icons/E remove.svg" alt="" />
+        </button>
       </div>
 
       <div>
