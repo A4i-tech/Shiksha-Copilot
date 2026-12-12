@@ -353,13 +353,12 @@ async def plan(textbook_path: str, textbook_mime: str, data: AsyncBufferedReader
     else:
         f = BinaryContent(await data.read(), media_type=textbook_mime)
 
-    planner.model = make_pydantic_model(settings.pres_planner)
     outline = None
     async with planner.run_stream_events([f, PLANNER_USER_PROMPT.safe_substitute(
         slides=slides or "auto",
         local_images="\n".join("- " + f.model_dump_json() for f in figures),
         instruction=instruction or "none"
-    )], usage_limits=UsageLimits(request_limit=100)) as events:
+    )], usage_limits=UsageLimits(request_limit=100), model=make_pydantic_model(settings.pres_planner)) as events:
         async for raw_event in events:
             if isinstance(raw_event, AgentRunResultEvent):
                 outline = raw_event.result.output
@@ -404,12 +403,12 @@ async def design(storage: Storage, prs: presentation.Presentation, data: AsyncBu
 
     templates = template.Templates(prs)
     deps = DesignerDeps(storage, prs, templates, figures_dir, outline, None, metadata)
-    designer.model = make_pydantic_model(settings.pres_designer)
+    model = make_pydantic_model(settings.pres_designer)
     # Create welcome slide
     if metadata["slides_created"] == 0:
         yield ShikshaCheckpointEvent(message="Creating engaging welcome slide")
         slide_count = len(prs.slides)
-        async with designer.run_stream_events(DESIGNER_FIRST_SLIDE_PROMPT.safe_substitute(**subs), usage_limits=UsageLimits(request_limit=8), deps=deps, toolsets=[
+        async with designer.run_stream_events(DESIGNER_FIRST_SLIDE_PROMPT.safe_substitute(**subs), usage_limits=UsageLimits(request_limit=8), model=model, deps=deps, toolsets=[
             SlideTrackerToolset(designer_toolset.filtered(lambda _, tool_def: tool_def.name == ppt_add_welcome_slide.__name__))
         ]) as events:
             async for raw_event in events:
@@ -425,7 +424,7 @@ async def design(storage: Storage, prs: presentation.Presentation, data: AsyncBu
     # Process each section and its slides from the outline
     while len(metadata["slides_completed"]) <= deps.outline.total_slides:
         task = DESIGNER_BODY_SLIDE_PROMPT.safe_substitute(**subs)
-        async with designer.run_stream_events(task, usage_limits=UsageLimits(request_limit=64), deps=deps, toolsets=[SlideTrackerToolset(designer_toolset)]) as events:
+        async with designer.run_stream_events(task, usage_limits=UsageLimits(request_limit=64), model=model, deps=deps, toolsets=[SlideTrackerToolset(designer_toolset)]) as events:
             async for raw_event in events:
                 if isinstance(raw_event, AgentRunResultEvent):
                     continue
@@ -453,7 +452,7 @@ async def design(storage: Storage, prs: presentation.Presentation, data: AsyncBu
 async def finalize(prs: presentation.Presentation, metadata: dict[str, Any]):
     slide_content = json.dumps(docparser.list_slide_content(prs))
 
-    finalizer.model = make_pydantic_model(settings.pres_finalizer)
+    model = make_pydantic_model(settings.pres_finalizer)
     yield ShikshaCheckpointEvent(message="Finalizing slide content")
     deps = FinalizerDeps(prs, template.Templates(prs), metadata)
     videos = metadata["videos"] if "videos" in metadata else []
@@ -463,7 +462,7 @@ async def finalize(prs: presentation.Presentation, metadata: dict[str, Any]):
             slide_content=slide_content,
             videos_found=json.dumps([]),
             videos_relevant=json.dumps([])
-        ), usage_limits=UsageLimits(request_limit=8), deps=deps) as events:
+        ), usage_limits=UsageLimits(request_limit=8), model=model, deps=deps) as events:
             async for raw_event in events:
                 if isinstance(raw_event, AgentRunResultEvent):
                     break
@@ -484,7 +483,7 @@ async def finalize(prs: presentation.Presentation, metadata: dict[str, Any]):
             slide_content=slide_content,
             videos_found=json.dumps(metadata["videos"]),
             videos_relevant=json.dumps([])
-        ), usage_limits=UsageLimits(request_limit=8), deps=deps) as events:
+        ), usage_limits=UsageLimits(request_limit=8), model=model, deps=deps) as events:
             async for raw_event in events:
                 if isinstance(raw_event, AgentRunResultEvent):
                     break
@@ -505,7 +504,7 @@ async def finalize(prs: presentation.Presentation, metadata: dict[str, Any]):
             slide_content=slide_content,
             videos_found=json.dumps(metadata.get("videos", [])),
             videos_relevant=json.dumps(metadata.get("relevant_videos", []))
-        ), usage_limits=UsageLimits(request_limit=8), deps=deps) as events:
+        ), usage_limits=UsageLimits(request_limit=8), model=model, deps=deps) as events:
             async for raw_event in events:
                 if isinstance(raw_event, AgentRunResultEvent):
                     break
