@@ -37,6 +37,18 @@ jobs:
   build-test:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    services:
+      azurite:
+        image: mcr.microsoft.com/azure-storage/azurite:3.38.0
+        ports:
+          - 10000:10000
+      rustfs:
+        image: rustfs/rustfs:1.0.7
+        ports:
+          - 9000:9000
+        env:
+          RUSTFS_ACCESS_KEY: rustfsadmin
+          RUSTFS_SECRET_KEY: rustfsadmin
     outputs:
       coverage_percentage: ${{ steps.extract_backend_coverage.outputs.percentage }}
       image_tag_primary: ${{ steps.set_tag_primary.outputs.image_tag_primary }}
@@ -51,6 +63,30 @@ jobs:
         run: |
           npm ci
           npm run test:unit:coverage
+
+      - name: Create storage test container and bucket
+        env:
+          AZ_CONN: DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://127.0.0.1:10000/devstoreaccount1;
+        run: |
+          for i in $(seq 1 30); do
+            curl -s -o /dev/null http://127.0.0.1:10000/ && curl -s -o /dev/null http://127.0.0.1:9000/ && break
+            if [ "$i" -eq 30 ]; then
+              echo "::error::Azurite or RustFS did not start in 60s" >&2
+              exit 1
+            fi
+            sleep 2
+          done
+          az storage container create --name storage-test --connection-string "$AZ_CONN"
+          curl -sf --aws-sigv4 "aws:amz:us-east-1:s3" --user rustfsadmin:rustfsadmin -X PUT http://127.0.0.1:9000/storage-test
+
+      - name: Run storage contract tests
+        working-directory: shiksha-website/shiksha-backend
+        env:
+          STORAGE_TEST_AZURE_CONNECTION_STRING: DefaultEndpointsProtocol=http;AccountName=devstoreaccount1;AccountKey=Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==;BlobEndpoint=http://127.0.0.1:10000/devstoreaccount1;
+          STORAGE_TEST_S3_ENDPOINT_URL: http://127.0.0.1:9000
+          STORAGE_TEST_S3_ACCESS_KEY_ID: rustfsadmin
+          STORAGE_TEST_S3_SECRET_ACCESS_KEY: rustfsadmin
+        run: npm run test:contract
 
       - name: Extract backend metadata
         id: backend_meta
