@@ -108,8 +108,7 @@
   "questionSources": {
     "DEFAULT": ["AI"],
     "KSEEB": ["AI", "LBA"],
-    "CBSE": ["AI", "LBA"],
-    "BSE-TG": ["AI", "LBA"]
+    "CBSE": ["AI", "LBA"]
   },
   "objectivePolicies": {
     "DEFAULT": {
