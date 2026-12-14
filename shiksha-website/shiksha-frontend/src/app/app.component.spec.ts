@@ -9,7 +9,7 @@ import { ToastrModule } from 'ngx-toastr';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
-import { NavigationError } from '@angular/router';
+import { NavigationError, Router } from '@angular/router';
 import { AppComponent } from './app.component';
 import { UtilityService } from './core/services/utility.service';
 
@@ -38,9 +38,11 @@ describe('AppComponent', () => {
     it('shows a message instead of reloading again when the same page already failed once', () => {
       const app = TestBed.createComponent(AppComponent).componentInstance as any;
       const showError = spyOn(TestBed.inject(UtilityService), 'showError');
+      const navigate = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
       sessionStorage.setItem('chunk-reload-url', '/question-papers');
       app.recoverFromChunkError(chunkError('/question-papers'));
       expect(showError).toHaveBeenCalledTimes(1);
+      expect(navigate).toHaveBeenCalledWith('/');
       sessionStorage.removeItem('chunk-reload-url');
     });
 

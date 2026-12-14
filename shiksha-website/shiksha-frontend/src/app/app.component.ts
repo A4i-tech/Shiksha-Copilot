@@ -72,7 +72,9 @@ export class AppComponent implements OnInit, OnDestroy {
     }
 
     this.router.events.subscribe((event) => {
-      if (event instanceof NavigationEnd) sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+      if (event instanceof NavigationEnd) {
+        if (sessionStorage.getItem(CHUNK_RELOAD_KEY) === event.urlAfterRedirects) sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+      }
       else if (event instanceof NavigationError) this.recoverFromChunkError(event);
     });
 
@@ -86,6 +88,7 @@ export class AppComponent implements OnInit, OnDestroy {
     if (!/ChunkLoadError|Loading chunk/.test(`${error?.name} ${error?.message}`)) return;
     if (sessionStorage.getItem(CHUNK_RELOAD_KEY) === url) {
       this.utilityService.showError('This page could not load. Check your internet connection, then refresh the page.');
+      this.router.navigateByUrl('/'); // a failed first navigation leaves a blank page
       return;
     }
     sessionStorage.setItem(CHUNK_RELOAD_KEY, url);
