@@ -9,7 +9,9 @@ import { ToastrModule } from 'ngx-toastr';
 import { HttpClientTestingModule } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { RouterTestingModule } from '@angular/router/testing';
+import { NavigationError } from '@angular/router';
 import { AppComponent } from './app.component';
+import { UtilityService } from './core/services/utility.service';
 
 describe('AppComponent', () => {
   beforeEach(() => TestBed.configureTestingModule({
@@ -30,5 +32,24 @@ describe('AppComponent', () => {
     expect(app.title).toEqual('shiksha-frontend');
   });
 
-  
+  describe('chunk load failure', () => {
+    const chunkError = (url: string) => new NavigationError(1, url, new Error('Loading chunk 587 failed.'));
+
+    it('shows a message instead of reloading again when the same page already failed once', () => {
+      const app = TestBed.createComponent(AppComponent).componentInstance as any;
+      const showError = spyOn(TestBed.inject(UtilityService), 'showError');
+      sessionStorage.setItem('chunk-reload-url', '/question-papers');
+      app.recoverFromChunkError(chunkError('/question-papers'));
+      expect(showError).toHaveBeenCalledTimes(1);
+      sessionStorage.removeItem('chunk-reload-url');
+    });
+
+    it('ignores navigation errors that are not chunk failures', () => {
+      const app = TestBed.createComponent(AppComponent).componentInstance as any;
+      const showError = spyOn(TestBed.inject(UtilityService), 'showError');
+      app.recoverFromChunkError(new NavigationError(1, '/home', new Error('boom')));
+      expect(showError).not.toHaveBeenCalled();
+      expect(sessionStorage.getItem('chunk-reload-url')).toBeNull();
+    });
+  });
 });

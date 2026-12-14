@@ -1,5 +1,5 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
-import { Router } from '@angular/router';
+import { NavigationEnd, NavigationError, Router } from '@angular/router';
 
 import { SignInService } from './auth/sign-in.service';
 import { UtilityService } from './core/services/utility.service';
@@ -8,6 +8,8 @@ import { IdleService } from './shared/services/idle.service';
 import { UmamiService } from './shared/services/umami.service';
 import { UmamiUserSchema } from './shared/interfaces/umami.interface';
 import { IDLE_START_THRESHOLD, IDLE_WARNING_THRESHOLD, SESSION_VERSION } from './shared/utility/constant.util';
+
+const CHUNK_RELOAD_KEY = 'chunk-reload-url';
 
 @Component({
   selector: 'app-root',
@@ -69,9 +71,26 @@ export class AppComponent implements OnInit, OnDestroy {
       });
     }
 
+    this.router.events.subscribe((event) => {
+      if (event instanceof NavigationEnd) sessionStorage.removeItem(CHUNK_RELOAD_KEY);
+      else if (event instanceof NavigationError) this.recoverFromChunkError(event);
+    });
+
     window.addEventListener('beforeunload', this.handleBeforeUnload);
 
     this.umamiService.loadTracker();
+  }
+
+  // A cached old build asks for chunks a newer deploy removed. Reload once to fetch the new build.
+  private recoverFromChunkError({ error, url }: NavigationError): void {
+    if (!/ChunkLoadError|Loading chunk/.test(`${error?.name} ${error?.message}`)) return;
+    if (sessionStorage.getItem(CHUNK_RELOAD_KEY) === url) {
+      this.utilityService.showError('This page could not load. Check your internet connection, then refresh the page.');
+      return;
+    }
+    sessionStorage.setItem(CHUNK_RELOAD_KEY, url);
+    history.replaceState(null, '', `#${url}`);
+    location.reload();
   }
 
   skipToMainContent(event: Event): void {
