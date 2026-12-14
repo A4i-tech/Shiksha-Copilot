@@ -33,6 +33,7 @@ if (!/^mongodb:\/\/(shiksha-mongo|localhost|127\.0\.0\.1)[.:/]/.test(MONGO_URL |
   throw new Error(`Refusing to seed ${MONGO_URL ? "a non-CI database" : "without MONGO_URL"}. MONGO_URL must point at shiksha-mongo or localhost.`);
 }
 if (!PIN_SECRET_KEY) throw new Error("PIN_SECRET_KEY is required");
+if (process.env.SHIKSHA_DEVTOOLS !== "true") throw new Error("Refusing to seed: SHIKSHA_DEVTOOLS must be true. The seed deletes every collection it fills.");
 
 const need = (name) => {
   if (!process.env[name]) throw new Error(`${name} is required`);

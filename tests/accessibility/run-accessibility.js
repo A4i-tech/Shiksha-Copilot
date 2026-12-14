@@ -25,10 +25,28 @@ const TEST_ADMIN_PHONE = process.env.TEST_ADMIN_PHONE;
 const TEST_ADMIN_OTP = process.env.TEST_ADMIN_OTP;
 const OUT_DIR = path.join(process.cwd(), 'tests', 'accessibility', 'results');
 
-// A11Y_SMOKE=1 (PRs): scan one page per area instead of every route.
+// A11Y_SMOKE=1 (PRs): scan only pages whose view folder changed (A11Y_CHANGED, comma list of files).
+// A change outside view/ (shared, layout, core) or in an unmapped folder scans the fixed set instead.
 const SMOKE = process.env.A11Y_SMOKE === '1';
 const SMOKE_PATHS = new Set(['/#/home', '/#/profile', '/#/dashboard', '/#/school-management/list']);
-const pick = (paths) => (SMOKE ? paths.filter((p) => SMOKE_PATHS.has(p)) : paths);
+// View folder -> first route segments, where the names differ.
+const VIEW_ROUTES = {
+  chatbot: ['chat'], 'question-bank': ['question-papers'],
+  'leaders-dashboard': ['dashboard'], dashboard: ['dashboard'],
+  'user-management': ['teacher-management'], 'shikshan-user-management': ['staff-management'],
+};
+const changedViews = new Set(
+  (process.env.A11Y_CHANGED || '').split(',')
+    .map((f) => f.match(/shiksha-frontend\/src\/app\/view\/(?:admin|user)\/([^/]+)\//)?.[1])
+    .filter(Boolean),
+);
+const changedRoutes = new Set([...changedViews].flatMap((v) => VIEW_ROUTES[v] || [v]));
+const routeOf = (p) => p.replace('/#/', '').split('/')[0];
+const pick = (paths) => {
+  if (!SMOKE) return paths;
+  const hit = paths.filter((p) => changedRoutes.has(routeOf(p)));
+  return hit.length ? hit : paths.filter((p) => SMOKE_PATHS.has(p));
+};
 
 // Fraction of axe rules a page must pass before the check is considered failing.
 const SCORE_THRESHOLD = 0.90;
