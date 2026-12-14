@@ -16,17 +16,15 @@ const slot = Joi.object({
 	minutes(s.fromTime) < minutes(s.toTime) ? s : helpers.message("fromTime must be before toTime. Fix the slot times.")
 );
 
-const timetableSchema = Joi.object({
-	timetable: Joi.array().items(slot).required().custom((slots, helpers) => {
-		for (const [i, a] of slots.entries()) {
-			for (const b of slots.slice(i + 1)) {
-				if (a.dayOfWeek === b.dayOfWeek && minutes(a.fromTime) < minutes(b.toTime) && minutes(b.fromTime) < minutes(a.toTime)) {
-					return helpers.message(`Slots ${a.fromTime}-${a.toTime} and ${b.fromTime}-${b.toTime} overlap on day ${a.dayOfWeek}. Change one of the times.`);
-				}
+const timetableSchema = Joi.array().items(slot).required().custom((slots, helpers) => {
+	for (const [i, a] of slots.entries()) {
+		for (const b of slots.slice(i + 1)) {
+			if (a.dayOfWeek === b.dayOfWeek && minutes(a.fromTime) < minutes(b.toTime) && minutes(b.fromTime) < minutes(a.toTime)) {
+				return helpers.message(`Slots ${a.fromTime}-${a.toTime} and ${b.fromTime}-${b.toTime} overlap on day ${a.dayOfWeek}. Change one of the times.`);
 			}
 		}
-		return slots;
-	}),
+	}
+	return slots;
 });
 
 const validateTimetable = validateRequest(timetableSchema);

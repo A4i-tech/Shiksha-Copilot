@@ -13,7 +13,7 @@ const toStrength = (boys, girls) => ({
 	total: typeof boys === "number" && typeof girls === "number" ? boys + girls : null,
 });
 
-router.get("/class-profile", isAuthenticated, asyncMiddleware(async (req, res) => {
+router.get("/teacher/class-profile", isAuthenticated, asyncMiddleware(async (req, res) => {
 	const { _id: teacherId, roles, profiles } = req.user;
 	if (!profiles.teacher) {
 		return res.json({ success: true, message: "No teacher profile found", data: { teacherId: null, schoolId: null, classes: [] } });

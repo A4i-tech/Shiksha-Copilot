@@ -49,6 +49,16 @@ describe("permission authentication middleware", () => {
     expect(next).toHaveBeenCalled();
   });
 
+  it("accepts a Bearer token", async () => {
+    mockUserQuery({ roles: [], isDeleted: false, isLoginAllowed: true });
+    jwt.verify.mockImplementation((_token, _secret, callback) => callback(null, { _id: "user-1" }));
+    const next = jest.fn();
+    isAuthenticated({ headers: { authorization: "Bearer abc" } }, {}, next);
+    await new Promise(setImmediate);
+    expect(jwt.verify.mock.calls[0][0]).toBe("abc");
+    expect(next).toHaveBeenCalled();
+  });
+
   it("rejects deleted users", async () => {
     mockUserQuery({
       roles: [{ role: { permissions: ["presentation.generate.lesson-plan"], scopeType: "SCHOOL", isDeleted: false }, dep: "school-1" }],

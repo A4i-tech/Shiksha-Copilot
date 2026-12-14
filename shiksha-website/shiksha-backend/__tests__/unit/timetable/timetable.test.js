@@ -20,7 +20,7 @@ const mkTeacher = (phone) =>
 const validate = (timetable) =>
 	new Promise((resolve) => {
 		const res = { status: (code) => ({ json: (body) => resolve({ code, body }) }) };
-		validateTimetable({ body: { timetable } }, res, () => resolve({ code: 200 }));
+		validateTimetable({ body: timetable }, res, () => resolve({ code: 200 }));
 	});
 
 describe("teacher timetable", () => {

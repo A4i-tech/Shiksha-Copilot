@@ -6,14 +6,14 @@ const { validateTimetable } = require("../validations/timetable.validation.js");
 const { isAuthenticated, requirePermission } = require("../middlewares/auth.js");
 
 router.get(
-	"/timetable/mine",
+	"/teacher/timetable",
 	isAuthenticated,
 	requirePermission("schedule.view"),
 	asyncMiddleware(timetableController.get)
 );
 
 router.put(
-	"/timetable/mine",
+	"/teacher/timetable",
 	isAuthenticated,
 	requirePermission("schedule.edit"),
 	validateTimetable,

@@ -17,7 +17,7 @@ const teacherUser = {
   profiles: { teacher: { facilities: [{ type: 'Lab' }] } },
 };
 
-describe('GET /api/class-profile', () => {
+describe('GET /api/teacher/class-profile', () => {
   let app;
 
   beforeEach(() => {
@@ -43,7 +43,7 @@ describe('GET /api/class-profile', () => {
       },
     ]);
 
-    const res = await request(app).get('/api/class-profile');
+    const res = await request(app).get('/api/teacher/class-profile');
 
     expect(res.status).toBe(200);
     expect(res.body.data.teacherId).toBe('teacher-1');
@@ -81,7 +81,7 @@ describe('GET /api/class-profile', () => {
       },
     ]);
 
-    const res = await request(app).get('/api/class-profile');
+    const res = await request(app).get('/api/teacher/class-profile');
 
     expect(res.body.data.classes[0].subject).toBe('English 2');
     expect(res.body.data.classes[0].subjects).toEqual([
@@ -101,7 +101,7 @@ describe('GET /api/class-profile', () => {
       },
     ]);
 
-    const res = await request(app).get('/api/class-profile');
+    const res = await request(app).get('/api/teacher/class-profile');
 
     expect(res.body.data.classes[0].strength).toEqual({ boys: null, girls: null, total: null });
   });
@@ -109,7 +109,7 @@ describe('GET /api/class-profile', () => {
   it('returns an empty class list for a user without a teacher profile', async () => {
     global.testUser = { _id: 'admin-1', roles: [], profiles: {} };
 
-    const res = await request(app).get('/api/class-profile');
+    const res = await request(app).get('/api/teacher/class-profile');
 
     expect(res.status).toBe(200);
     expect(res.body.data).toEqual({ teacherId: null, schoolId: null, classes: [] });
