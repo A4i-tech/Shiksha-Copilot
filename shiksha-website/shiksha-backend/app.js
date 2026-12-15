@@ -56,6 +56,8 @@ const curatorContentRoutes = require('./routes/curator.content.routes.js');
 const analyticsRoutes = require('./routes/analytics.routes.js');
 const classProfileRoutes = require('./routes/class.profile.routes.js');
 const proactiveSystemAuthRoutes = require('./routes/proactive.system.auth.routes.js');
+const proactiveRoutes = require('./routes/proactive.routes.js');
+const proactiveSystemRoutes = require('./routes/proactive.system.routes.js');
 
 const app = express();
 app.disable("x-powered-by");
@@ -89,6 +91,8 @@ app.use("/api", resourceRoutes);
 app.use("/api", scheduleRoutes);
 app.use("/api", timetableRoutes);
 app.use("/api", proactiveSystemAuthRoutes);
+app.use("/api", proactiveRoutes);
+app.use("/api", proactiveSystemRoutes);
 app.use("/api", masterSubjectRoutes);
 app.use("/api", masterClassRoutes);
 app.use("/api", masterResourceRoutes);
