@@ -5,11 +5,14 @@ WORKDIR /app
 
 # Runtime config (BACKEND_URL etc.) is injected by the deployment target, not a build-arg.
 ARG BUILD_CONFIGURATION=development
-
 COPY package*.json ./
 RUN npm ci
 
 COPY . .
+
+# postbuild.js writes this into health.json as the build SHA.
+ARG SHIKSHA_COPILOT_BUILD
+ENV SHIKSHA_COPILOT_BUILD=$SHIKSHA_COPILOT_BUILD
 
 # prebuild's ensure-env (package.json) would otherwise bake env.example.js's
 # dummy defaults into dist/assets/env.js; strip it so the deployment target's

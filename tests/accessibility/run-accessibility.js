@@ -11,6 +11,7 @@
  *   TEST_USER_OTP       - 4-digit OTP for teacher user
  *   TEST_ADMIN_PHONE    - admin/manager phone (optional — enables admin route scanning)
  *   TEST_ADMIN_OTP      - 4-digit OTP for admin user
+ *   A11Y_SMOKE          - 1 = scan a short fixed set of pages (PR mode)
  */
 
 const { chromium } = require('playwright');
@@ -23,6 +24,30 @@ const TEST_USER_OTP = process.env.TEST_USER_OTP;
 const TEST_ADMIN_PHONE = process.env.TEST_ADMIN_PHONE;
 const TEST_ADMIN_OTP = process.env.TEST_ADMIN_OTP;
 const OUT_DIR = path.join(process.cwd(), 'tests', 'accessibility', 'results');
+
+// A11Y_SMOKE=1 (PRs): scan only pages whose view folder changed (A11Y_CHANGED, comma list of files).
+// A change outside view/ (shared, layout, core) also scans the fixed set. An unmapped folder scans the fixed set.
+const SMOKE = process.env.A11Y_SMOKE === '1';
+const SMOKE_PATHS = new Set(['/#/home', '/#/profile', '/#/dashboard', '/#/school-management/list']);
+// View folder -> first route segments, where the names differ.
+const VIEW_ROUTES = {
+  chatbot: ['chat'], 'question-bank': ['question-papers'],
+  'leaders-dashboard': ['dashboard'], dashboard: ['dashboard'],
+  'user-management': ['teacher-management'], 'shikshan-user-management': ['staff-management'],
+};
+const viewOf = (f) => f.match(/shiksha-frontend\/src\/app\/view\/(?:admin|user)\/([^/]+)\//)?.[1];
+const changedFiles = (process.env.A11Y_CHANGED || '').split(',').filter(Boolean);
+const changedViews = new Set(changedFiles.map(viewOf).filter(Boolean));
+const sharedChanged = changedFiles.some((f) => !viewOf(f));
+const changedRoutes = new Set([...changedViews].flatMap((v) => VIEW_ROUTES[v] || [v]));
+const routeOf = (p) => p.replace('/#/', '').split('/')[0];
+const pick = (paths) => {
+  if (!SMOKE) return paths;
+  const fixed = paths.filter((p) => SMOKE_PATHS.has(p));
+  const hit = paths.filter((p) => changedRoutes.has(routeOf(p)));
+  if (sharedChanged) return [...new Set([...fixed, ...hit])];
+  return hit.length ? hit : fixed;
+};
 
 // Fraction of axe rules a page must pass before the check is considered failing.
 const SCORE_THRESHOLD = 0.90;
@@ -279,8 +304,8 @@ function buildRunReport(axeResult, url) {
     try {
       console.log(`\nLogging in as admin...`);
       await performLogin(page, TEST_ADMIN_PHONE, TEST_ADMIN_OTP);
-      console.log(`Login successful. Scanning ${ADMIN_URL_PATHS.length} admin URLs...`);
-      for (const urlPath of ADMIN_URL_PATHS) {
+      console.log(`Login successful. Scanning ${pick(ADMIN_URL_PATHS).length} admin URLs...`);
+      for (const urlPath of pick(ADMIN_URL_PATHS)) {
         const fullUrl = `${FRONTEND_URL}${urlPath}`;
         try {
           const axeResult = await scanUrl(page, fullUrl);
@@ -301,9 +326,9 @@ function buildRunReport(axeResult, url) {
     try {
       console.log(`\nLogging in as user...`);
       await performLogin(page, TEST_USER_PHONE, TEST_USER_OTP);
-      console.log(`Login successful. Scanning ${USER_URL_PATHS.length} user URLs...`);
+      console.log(`Login successful. Scanning ${pick(USER_URL_PATHS).length} user URLs...`);
 
-      for (const urlPath of USER_URL_PATHS) {
+      for (const urlPath of pick(USER_URL_PATHS)) {
         const fullUrl = `${FRONTEND_URL}${urlPath}`;
         try {
           const axeResult = await scanUrl(page, fullUrl);
@@ -316,7 +341,7 @@ function buildRunReport(axeResult, url) {
 
       // Phase 2: discover and scan detail pages from existing list content
       console.log('\nDiscovering detail page URLs from existing content...');
-      const detailUrls = await discoverDetailUrls(page);
+      const detailUrls = SMOKE ? {} : await discoverDetailUrls(page);
       const detailEntries = Object.entries(detailUrls);
       if (detailEntries.length === 0) {
         console.log('  No existing content found — skipping detail page scan');
