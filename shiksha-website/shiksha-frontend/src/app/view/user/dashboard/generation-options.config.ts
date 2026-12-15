@@ -1,6 +1,5 @@
 import { GENERATION_TILE_IMAGES } from 'src/app/shared/components/generation-tile/generation-tile.component';
 
-
 /**
  * Home page generation tiles (issue #677).
  *

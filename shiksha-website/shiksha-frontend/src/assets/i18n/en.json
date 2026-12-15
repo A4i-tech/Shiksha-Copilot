@@ -396,7 +396,6 @@
   "End Time Required": "End Time Required",
   "End Time between 7AM to 6PM": "End Time between 7AM to 6PM",
   "End Time greater than start": "End Time greater than start",
-  "Create Engaging Lesson Content to boost classroom engagement and improve student learning experiences": "Create Engaging Lesson Content to boost classroom engagement and improve student learning experiences",
   "Provides Lesson Plan for effective lesson delivery": [
     {
       "rule": "state == 'Telangana'",
@@ -404,7 +403,6 @@
     },
     "Provides Lesson Plan for effective lesson delivery"
   ],
-  "Provides Resources that include Activities, Real-world scenarios, and Questions tailored to meet your classroom needs": "Provides Resources that include Activities, Real-world scenarios, and Questions tailored to meet your classroom needs",
   "Select Chapter": "Select Chapter",
   "Select Subtopic": "Select Subtopic",
   "Reason required": "Reason required",
@@ -1215,13 +1213,6 @@
       "value": "Your period plan already exists. Please find it from your dashboard."
     },
     "Your lesson plan already exists. Please find it from your dashboard."
-  ],
-  "Provides 5E model (Engage, Explore, Explain, Elaborate, Evaluate) based Lesson Plan for effective lesson delivery": [
-    {
-      "rule": "state == 'Telangana'",
-      "value": "Provides 5E model (Engage, Explore, Explain, Elaborate, Evaluate) based Period Plan for effective lesson delivery"
-    },
-    "Provides 5E model (Engage, Explore, Explain, Elaborate, Evaluate) based Lesson Plan for effective lesson delivery"
   ],
   "How do you currently prepare your lesson plans?": [
     {
