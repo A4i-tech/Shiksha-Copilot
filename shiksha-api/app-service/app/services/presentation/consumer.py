@@ -81,7 +81,7 @@ async def _fence_watch(jobs: JobManager, job_id: uuid.UUID, fence: str, run: asy
     while True:
         await asyncio.sleep(every)
         try:
-            held = await jobs.holds(job_id, fence)
+            held = await jobs.renew(job_id, fence)
         except Exception:
             logger.warning("Could not check the fence of job %s. Trying again.", job_id, exc_info=True)
             continue

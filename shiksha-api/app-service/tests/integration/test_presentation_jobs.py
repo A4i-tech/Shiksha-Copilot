@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from app.messaging.consumer import RetryAfter
 from app.services.presentation.job import FenceLost, JobCancelled, JobManager, lease_owner
 
 pytestmark = pytest.mark.integration
@@ -45,6 +46,17 @@ async def test_claim_sets_the_fence_and_refuses_complete_and_permanent_error_job
     assert await jobs.claim(done.id, "f1") is None
     assert await jobs.claim(dead.id, "f1") is None
     assert await jobs.claim(uuid.uuid4(), "f1") is None
+
+
+async def test_claim_refuses_a_live_lease_and_takes_a_stale_one(jobs):
+    job = await create(jobs)
+    await jobs.claim(job.id, "f1")
+    with pytest.raises(RetryAfter):
+        await jobs.claim(job.id, "f2")
+    await jobs.collection.update_one({"id": str(job.id)}, {"$set": {"lease_at": datetime.now(timezone.utc) - timedelta(days=1)}})
+    assert (await jobs.claim(job.id, "f2")).lease_owner == "f2"
+    assert not await jobs.renew(job.id, "f1")
+    assert await jobs.renew(job.id, "f2")
 
 
 async def test_release_only_clears_a_matching_fence(jobs):
