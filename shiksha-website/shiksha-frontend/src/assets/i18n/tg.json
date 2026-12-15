@@ -1091,5 +1091,8 @@
   "{{singular}} sent back to draft": "{{singular}} తిరిగి డ్రాఫ్ట్‌కు పంపబడింది",
   "{{singular}} added successfully": "{{singular}} విజయవంతంగా చేర్చబడింది",
   "{{singular}} updated successfully": "{{singular}} విజయవంతంగా నవీకరించబడింది",
-  "Resource plan": "వనరుల ప్రణాళిక"
+  "Resource plan": "వనరుల ప్రణాళిక",
+  "New chapter name": "కొత్త అధ్యాయం పేరు",
+  "Only if the chapter is not in the list": "అధ్యాయం జాబితాలో లేకపోతే మాత్రమే",
+  "Pick a chapter, or type a name to create it. Board, medium, class and subject are needed to create it.": "అధ్యాయాన్ని ఎంచుకోండి, లేదా సృష్టించడానికి పేరు టైప్ చేయండి. సృష్టించడానికి బోర్డు, మాధ్యమం, తరగతి మరియు సబ్జెక్టు అవసరం."
 }

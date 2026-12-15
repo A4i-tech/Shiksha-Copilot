@@ -1038,5 +1038,8 @@
   "{{singular}} sent back to draft": "{{singular}} ಮತ್ತೆ ಡ್ರಾಫ್ಟ್‌ಗೆ ಕಳುಹಿಸಲಾಗಿದೆ",
   "{{singular}} added successfully": "{{singular}} ಯಶಸ್ವಿಯಾಗಿ ಸೇರಿಸಲಾಗಿದೆ",
   "{{singular}} updated successfully": "{{singular}} ಯಶಸ್ವಿಯಾಗಿ ನವೀಕರಿಸಲಾಗಿದೆ",
-  "Resource plan": "ಸಂಪನ್ಮೂಲ ಯೋಜನೆ"
+  "Resource plan": "ಸಂಪನ್ಮೂಲ ಯೋಜನೆ",
+  "New chapter name": "ಹೊಸ ಅಧ್ಯಾಯದ ಹೆಸರು",
+  "Only if the chapter is not in the list": "ಅಧ್ಯಾಯ ಪಟ್ಟಿಯಲ್ಲಿ ಇಲ್ಲದಿದ್ದರೆ ಮಾತ್ರ",
+  "Pick a chapter, or type a name to create it. Board, medium, class and subject are needed to create it.": "ಅಧ್ಯಾಯವನ್ನು ಆಯ್ಕೆಮಾಡಿ, ಅಥವಾ ರಚಿಸಲು ಹೆಸರನ್ನು ಟೈಪ್ ಮಾಡಿ. ರಚಿಸಲು ಬೋರ್ಡ್, ಮಾಧ್ಯಮ, ತರಗತಿ ಮತ್ತು ವಿಷಯ ಅಗತ್ಯ."
 }
