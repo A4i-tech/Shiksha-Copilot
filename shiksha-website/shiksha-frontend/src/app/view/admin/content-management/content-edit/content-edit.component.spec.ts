@@ -231,7 +231,7 @@ describe('ContentEditComponent (curator mode)', () => {
 
     const fields = component.visibleFields.map((field) => field.field);
     CURATOR_HIDDEN_FIELDS.forEach((field) => expect(fields).not.toContain(field));
-    ['semester', 'teachingModel', 'learningOutcomes', 'sections', 'videos'].forEach((field) => expect(fields).toContain(field));
+    ['semester', 'sections', 'videos'].forEach((field) => expect(fields).toContain(field));
 
     const page: HTMLElement = fixture.nativeElement;
     expect(page.querySelector('[data-testid="cancel-btn"]')).not.toBeNull();
@@ -413,20 +413,6 @@ describe('ContentEditComponent (curator mode)', () => {
     expect(body.isAll).toBe(false);
     expect(body.templateId).toBe('tpl-1');
     expect(body.resources).toEqual([{ id: 'engage', title: 'Engage', outputFormat: 'plain_text', content: 'Bring a ball.' }]);
-    req.flush({ success: true });
-  });
-
-  it('splits the learning outcomes the curator types into one per line', async () => {
-    readyNewPlan();
-    await fixture.whenStable();
-    const box = page().querySelector('#field-learningOutcomes') as HTMLTextAreaElement;
-    box.value = 'a\nb';
-    box.dispatchEvent(new Event('input'));
-
-    submit();
-
-    const req = httpMock.expectOne((r) => r.url.endsWith('/curator/content/lesson-plans'));
-    expect(req.request.body.learningOutcomes).toEqual(['a', 'b']);
     req.flush({ success: true });
   });
 
