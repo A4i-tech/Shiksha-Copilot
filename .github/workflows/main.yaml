@@ -92,7 +92,7 @@ jobs:
       needs.cd-frontend-prod.result == 'success' &&
       needs.cd-api-prod.result == 'success' &&
       needs.cd-backend-prod.result == 'success'
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
     timeout-minutes: 15
     steps:
       - name: Resolve URLs
@@ -139,7 +139,7 @@ jobs:
     name: Regression Tests
     needs: [ci-frontend]
     if: false # disabled, tracked in A4i-tech/.github#780
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -172,7 +172,7 @@ jobs:
     concurrency:
       group: integration-backend
       cancel-in-progress: false
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
     steps:
       - uses: actions/checkout@v4
       - name: Run backend E2E tests against staging
@@ -189,7 +189,7 @@ jobs:
     name: Performance Tests
     needs: [ci-frontend]
     if: false # disabled, tracked in A4i-tech/.github#780
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -212,7 +212,7 @@ jobs:
     if: |
       github.event_name == 'pull_request' && github.base_ref == 'a4i/staging' &&
       github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
     timeout-minutes: 30
     concurrency:
       group: a11y-${{ github.event.pull_request.number }}
@@ -329,7 +329,7 @@ jobs:
         run: docker logs a11y-fe --tail 100 || true
 
   notify:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
     if: ${{ always() && github.event_name == 'push' && (github.ref_name == 'a4i/main' || github.ref_name == 'a4i/staging') }}
     needs: [ci-frontend, ci-api, ci-backend, ci-workflow, health-check, cd-api-prod, cd-backend-prod, cd-frontend-prod, regression-tests, performance-tests, integration-backend]
     timeout-minutes: 10
