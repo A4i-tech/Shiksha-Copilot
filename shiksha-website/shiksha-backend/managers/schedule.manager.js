@@ -73,7 +73,8 @@ class ScheduleManager extends BaseManager {
 			);
 		}
 
-		let data = await this.dao.create({ ...req.body, teacherId, schoolId });
+		const sectionIdValue = req.body.section ? sectionId(String(schoolId), board, medium, teacherClass, req.body.section) : undefined;
+		let data = await this.dao.create({ ...req.body, teacherId, schoolId, sectionId: sectionIdValue });
 		if (data) {
 			return formatApiReponse(true, "schedule created successfully!", data);
 		}
@@ -153,7 +154,8 @@ class ScheduleManager extends BaseManager {
 			);
 		}
 
-		schedule = await this.dao.update(scheduleId, { ...data, teacherId, schoolId });
+		const sectionIdValue = data.section ? sectionId(String(schoolId), board, medium, teacherClass, data.section) : undefined;
+		schedule = await this.dao.update(scheduleId, { ...data, teacherId, schoolId, sectionId: sectionIdValue });
 
 		return formatApiReponse(true, "update success!", schedule);
 	}

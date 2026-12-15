@@ -49,6 +49,16 @@ describe("teacher save keeps stored section and room (real MongoDB)", () => {
   });
 
   describe.each(Object.keys(saves))("%s", (path) => {
+    it("keeps both stored sections when two items of the same class send no section", async () => {
+      const base = { board: "CBSE", class: 8, medium: "English", subject: "Maths", name: "Class 8", sem: 1 };
+      await User.updateOne({ _id: teacherId }, { "profiles.teacher.classes": [{ ...base, section: "A", room }, { ...base, section: "B", room: null }] });
+
+      await saves[path]([{ ...base }, { ...base }]);
+
+      const after = await User.findById(teacherId).lean();
+      expect(after.profiles.teacher.classes.map((c) => c.section)).toEqual(["A", "B"]);
+    });
+
     it("keeps stored section, room and sectionId when the item sends neither", async () => {
       const [before] = await getClasswithGroupedSubjects(teacherId.toString());
       const sectionIdBefore = sectionId(schoolId, before.board, before.medium, before.class, before.section);

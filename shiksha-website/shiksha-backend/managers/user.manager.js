@@ -79,11 +79,12 @@ async function canAccessUser(grants, permissions, user) {
 
 function keepStoredSectionAndRoom(incoming, stored = []) {
   const classKey = (item) => [item.board, item.medium, item.class, item.subject, item.sem].join("|");
+  const taken = {};
   return incoming.map((item) => {
     if ("section" in item || "room" in item) return item;
-    const matches = stored.filter((storedItem) => classKey(storedItem) === classKey(item));
-    if (matches.length !== 1) return item;
-    return { ...item, section: matches[0].section, room: matches[0].room };
+    const key = classKey(item);
+    const match = stored.filter((storedItem) => classKey(storedItem) === key)[taken[key] = (taken[key] ?? -1) + 1];
+    return match ? { ...item, section: match.section, room: match.room } : item;
   });
 }
 

@@ -53,7 +53,8 @@ describe("permission authentication middleware", () => {
     mockUserQuery({ roles: [], isDeleted: false, isLoginAllowed: true });
     jwt.verify.mockImplementation((_token, _secret, callback) => callback(null, { _id: "user-1" }));
     const next = jest.fn();
-    isAuthenticated({ headers: { authorization: "Bearer abc" } }, {}, next);
+    const req = { headers: { authorization: "Bearer abc" } };
+    telemetry.requestContext(req, {}, () => isAuthenticated(req, {}, next));
     await new Promise(setImmediate);
     expect(jwt.verify.mock.calls[0][0]).toBe("abc");
     expect(next).toHaveBeenCalled();

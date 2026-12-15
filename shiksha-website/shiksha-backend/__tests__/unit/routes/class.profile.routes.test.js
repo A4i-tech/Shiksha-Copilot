@@ -5,10 +5,12 @@ jest.mock('../../../middlewares/auth.js', () => ({
   },
 }));
 jest.mock('../../../aggregation/user.aggregation', () => ({ getClasswithGroupedSubjects: jest.fn() }));
+jest.mock('../../../models/school.class.model', () => ({ find: jest.fn() }));
 
 const express = require('express');
 const request = require('supertest');
 const userAggregation = require('../../../aggregation/user.aggregation');
+const SchoolClass = require('../../../models/school.class.model');
 const { sectionId } = require('../../../helper/section.helper');
 
 const teacherUser = {
@@ -23,6 +25,7 @@ describe('GET /api/teacher/class-profile', () => {
   beforeEach(() => {
     global.testUser = teacherUser;
     userAggregation.getClasswithGroupedSubjects.mockReset();
+    SchoolClass.find.mockReturnValue({ lean: () => Promise.resolve([]) });
     app = express();
     app.use('/api', require('../../../routes/class.profile.routes.js'));
   });
@@ -89,6 +92,15 @@ describe('GET /api/teacher/class-profile', () => {
       { key: 'english 2_2', sem: 2 },
     ]);
     expect(res.body.data.classes[0]).not.toHaveProperty('sem');
+  });
+
+  it('falls back to the school class record when the teacher item has no strength', async () => {
+    SchoolClass.find.mockReturnValue({ lean: () => Promise.resolve([{ board: 'CBSE', medium: 'English', classDetails: [{ standard: 6, section: 'A', boysStrength: 4, girlsStrength: 5 }] }]) });
+    userAggregation.getClasswithGroupedSubjects.mockResolvedValue([{ board: 'CBSE', medium: 'English', class: 6, section: 'A', subjects: [], room: null }]);
+
+    const res = await request(app).get('/api/teacher/class-profile');
+
+    expect(res.body.data.classes[0].strength).toEqual({ boys: 4, girls: 5, total: 9 });
   });
 
   it('returns null boys, girls and total when strength is missing', async () => {

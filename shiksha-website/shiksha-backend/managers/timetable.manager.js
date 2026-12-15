@@ -8,9 +8,9 @@ const findClass = (classes, s) =>
 
 const present = (user, teacher) => {
 	const schoolId = schoolDependency(user.roles);
-	return teacher.timetable.map((s) => {
-		const { board, medium } = findClass(teacher.classes, s);
-		return { ...s.toObject(), sectionId: sectionId(schoolId, board, medium, s.class, s.section) };
+	return teacher.timetable.flatMap((s) => {
+		const c = findClass(teacher.classes, s);
+		return c ? [{ ...s.toObject(), sectionId: sectionId(schoolId, c.board, c.medium, s.class, s.section) }] : [];
 	});
 };
 
@@ -23,6 +23,7 @@ exports.get = async (user) => {
 exports.put = async (user, timetable) => {
 	const doc = await User.findById(user._id);
 	const teacher = doc.profiles.teacher;
+	if (!teacher) throw new AppError("This account has no teacher profile, so it has no timetable.", 403);
 	timetable.forEach((s, i) => {
 		if (!findClass(teacher.classes, s)) {
 			throw new AppError(`Slot ${i + 1}: class ${s.class} section ${s.section} subject ${s.subject} is not in your classes. Add it in your class setup or fix the slot.`, 400);

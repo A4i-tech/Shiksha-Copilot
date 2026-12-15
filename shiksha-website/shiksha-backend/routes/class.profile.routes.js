@@ -4,6 +4,7 @@ const { isAuthenticated } = require("../middlewares/auth");
 const userAggregation = require("../aggregation/user.aggregation");
 const { schoolDependency } = require("../helper/permission.helper");
 const { sectionId } = require("../helper/section.helper");
+const SchoolClass = require("../models/school.class.model");
 
 const router = express.Router();
 
@@ -21,6 +22,8 @@ router.get("/teacher/class-profile", isAuthenticated, asyncMiddleware(async (req
 
 	const schoolId = schoolDependency(roles);
 	const sections = await userAggregation.getClasswithGroupedSubjects(teacherId);
+	const schoolClasses = await SchoolClass.find({ schoolId }).lean();
+	const standardOf = (s) => schoolClasses.find((c) => c.board === s.board && c.medium === s.medium)?.classDetails?.find((d) => d.standard === s.class && (d.section || "A") === s.section);
 	const classes = sections.map((section) => ({
 		sectionId: sectionId(schoolId, section.board, section.medium, section.class, section.section),
 		board: section.board,
@@ -29,7 +32,7 @@ router.get("/teacher/class-profile", isAuthenticated, asyncMiddleware(async (req
 		section: section.section,
 		subject: section.name,
 		subjects: section.subjects.map((s) => ({ key: s.subjectName, sem: s.sem })),
-		strength: toStrength(section.boysStrength, section.girlsStrength),
+		strength: toStrength(section.boysStrength ?? standardOf(section)?.boysStrength, section.girlsStrength ?? standardOf(section)?.girlsStrength),
 		abilitySpread: null,
 		room: section.room ? { projector: section.room.projector, ifpPanel: section.room.ifpPanel, power: section.room.power } : null,
 		facilities: profiles.teacher.facilities,

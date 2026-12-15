@@ -10,7 +10,6 @@ const shape = {
 	board: Joi.string().required(),
 	medium: Joi.string().required(),
 	section: Joi.string().optional(),
-	sectionId: Joi.string().pattern(/^sec_[0-9a-f]{16}$/).optional(),
 	lessonId: Joi.string().hex().length(24).optional(),
 	topic: Joi.string(),
 	schoolId: Joi.string(),

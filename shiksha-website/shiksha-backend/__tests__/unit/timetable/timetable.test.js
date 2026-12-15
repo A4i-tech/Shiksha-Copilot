@@ -50,6 +50,18 @@ describe("teacher timetable", () => {
 		expect((await manager.get(a))[0]).toMatchObject(s);
 	});
 
+	it("leaves out a slot whose class was removed", async () => {
+		const a = await mkTeacher("1");
+		await manager.put(a, [slot]);
+		await User.updateOne({ _id: a._id }, { "profiles.teacher.classes": [cls2] });
+		expect(await manager.get(a)).toEqual([]);
+	});
+
+	it("rejects a save from an account without a teacher profile", async () => {
+		const u = await User.create({ identity: { name: "A", phone: "9" }, roles: [{ role: new mongoose.Types.ObjectId(), dep: school }], profiles: {} });
+		await expect(manager.put({ _id: u._id, roles }, [slot])).rejects.toMatchObject({ statusCode: 403 });
+	});
+
 	it("rejects overlap on the same day", async () => {
 		const r = await validate([slot, { ...slot, period: 2, fromTime: "09:30", toTime: "10:15" }]);
 		expect(r.code).toBe(400);
