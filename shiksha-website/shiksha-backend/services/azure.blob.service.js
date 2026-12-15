@@ -148,4 +148,62 @@ async function getPreSignedFileUrl(filePath) {
     return fileUrl;
 }
 
-module.exports = { uploadToStorage, uploadStreamToStorage, deleteFromStorage, getPreSignedProfileImageUrl, getPreSignedFileUrl, getBlobContent };
+
+// ---- Teacher uploads (#863): a private container, read-only 10-minute links, server-generated blob names ----
+const { isUploadBlobName } = require("../helper/object.layout");
+const { READ_URL_SECONDS } = require("../helper/saved.work.constants");
+
+const uploadsContainerName = () => process.env.AZURE_STORAGE_UPLOADS_CONTAINER_NAME || "teacher-uploads";
+let uploadsContainerReady;
+
+function assertUploadBlobName(blobName) {
+    if (!isUploadBlobName(blobName)) throw new Error("Invalid upload blob name");
+}
+
+async function uploadsContainer() {
+    const client = blobServiceClient.getContainerClient(uploadsContainerName());
+    // created once per process, not checked on every upload
+    uploadsContainerReady ??= client.createIfNotExists().catch((error) => { uploadsContainerReady = undefined; throw error; });
+    await uploadsContainerReady;
+    return client;
+}
+
+async function putUpload(blobName, buffer, mimeType) {
+    assertUploadBlobName(blobName);
+    const container = await uploadsContainer();
+    await container.getBlockBlobClient(blobName).uploadData(buffer, { blobHTTPHeaders: { blobContentType: mimeType } });
+    return blobName; // the blob name only: no link is stored anywhere
+}
+
+// A time-limited, read-only link that downloads (never renders inline in our origin).
+async function getUploadReadUrl(blobName, { seconds = READ_URL_SECONDS, downloadName } = {}) {
+    assertUploadBlobName(blobName);
+    const container = await uploadsContainer();
+    const now = new Date();
+    const expiresOn = new Date(now.getTime() + seconds * 1000);
+    const name = String(downloadName || blobName.split("/").pop()).replace(/[^\w.\- ]+/g, "_").slice(0, 120);
+    const options = {
+        containerName: uploadsContainerName(),
+        blobName,
+        permissions: BlobSASPermissions.parse("r"),
+        startsOn: now,
+        expiresOn,
+        contentDisposition: `attachment; filename="${name}"`,
+    };
+    const resolvedAccountName = accountName || connectionString?.match(/AccountName=([^;]+)/)?.[1];
+    const sas = sharedKeyCredential
+        ? generateBlobSASQueryParameters(options, sharedKeyCredential).toString()
+        : generateBlobSASQueryParameters(options, await blobServiceClient.getUserDelegationKey(now, expiresOn), resolvedAccountName).toString();
+    return { url: `${container.getBlockBlobClient(blobName).url}?${sas}`, expiresAt: expiresOn };
+}
+
+async function deleteUpload(blobName) {
+    assertUploadBlobName(blobName);
+    const container = await uploadsContainer();
+    await container.getBlockBlobClient(blobName).deleteIfExists();
+}
+
+module.exports = {
+    uploadToStorage, uploadStreamToStorage, deleteFromStorage, getPreSignedProfileImageUrl, getPreSignedFileUrl, getBlobContent,
+    putUpload, getUploadReadUrl, deleteUpload,
+};

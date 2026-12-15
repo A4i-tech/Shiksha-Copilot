@@ -1,5 +1,6 @@
 jest.mock("../../../migrations/unify-users", () => jest.fn().mockResolvedValue());
 jest.mock("../../../migrations/state-admin-chart-grants", () => jest.fn().mockResolvedValue());
+jest.mock("../../../migrations/saved-work-permissions", () => jest.fn().mockResolvedValue());
 
 const Chapter = require("../../../models/chapter.model");
 const MasterLesson = require("../../../models/master.lesson.model");

@@ -7,10 +7,10 @@ const dotenv = require("dotenv");
 dotenv.config();
 
 const appInsights = require("applicationinsights");
-const { requestContext, identitySpanProcessor, identityLogRecordProcessor } = require("./config/telemetry.identity");
+const { requestContext, identitySpanProcessor, identityLogRecordProcessor, shareTokenRedactionProcessor } = require("./config/telemetry.identity");
 appInsights
 	.setup()
-	.setAzureMonitorOptions({ spanProcessors: [identitySpanProcessor], logRecordProcessors: [identityLogRecordProcessor] })
+	.setAzureMonitorOptions({ spanProcessors: [shareTokenRedactionProcessor, identitySpanProcessor], logRecordProcessors: [identityLogRecordProcessor] })
 	.start();
 appInsights.defaultClient.context.tags[appInsights.defaultClient.context.keys.cloudRole] = "shiksha-backend";
 
@@ -26,6 +26,9 @@ const schoolClassRoutes = require("./routes/school.class.routes");
 const regionRoutes = require("./routes/region.routes");
 const authRoutes = require("./routes/auth.routes");
 const journeyRoutes = require("./routes/journey.routes");
+const savedItemRoutes = require("./routes/saved.item.routes");
+const shareRoutes = require("./routes/share.routes");
+const publicShareRoutes = require("./routes/public.share.routes");
 const contentActivityRoutes = require("./routes/content.activity.routes");
 const roleRoutes = require("./routes/role.routes");
 const presentationRoutes = require("./routes/presentation.routes");
@@ -65,11 +68,17 @@ app.use(cors({ origin: allowedOrigins, optionsSuccessStatus: 200 }));
 // rawBody feeds webhook HMAC verification
 app.use(express.json({ verify: (req, _res, buf) => { req.rawBody = buf; } }));
 
-app.use(logger("dev"));
+// a share link token is a capability: it is never written to the request log
+app.use(logger("dev", { skip: (req) => req.originalUrl.startsWith("/api/public/") }));
 app.use(conditionalMorganMiddleware);
 
 const PORT = process.env.PORT;
-dbService.connect().then((data) => console.log(data.message));
+dbService.connect().then((data) => {
+	console.log(data.message);
+	// saved work: hard-delete what is past its undo window or retention. Idempotent; a failure on one item does not stop the rest.
+	const purge = () => require("./managers/saved.item.manager").purge().catch((e) => console.error("saved work purge failed", e.message));
+	setInterval(purge, 60 * 60 * 1000).unref();
+});
 
 app.use("/", systemRoutes);
 app.use("/api", userRoutes);
@@ -80,6 +89,9 @@ app.use("/api", schoolClassRoutes);
 app.use("/api", regionRoutes);
 app.use("/api", authRoutes);
 app.use("/api", journeyRoutes);
+app.use("/api", savedItemRoutes);
+app.use("/api", shareRoutes);
+app.use("/api", publicShareRoutes);
 app.use("/api", contentActivityRoutes);
 app.use("/api", roleRoutes);
 app.use("/api", resourceRoutes);

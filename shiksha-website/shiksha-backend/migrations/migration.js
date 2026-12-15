@@ -17,6 +17,7 @@ const Question = require("../models/question.model")
 const unifyUsers = require("./unify-users");
 const backfillAnswerCount = require("./answer-count-backfill");
 const grantStateAdminCharts = require("./state-admin-chart-grants");
+const grantSavedWorkPermissions = require("./saved-work-permissions");
 
 async function runMigrations() {
     try {
@@ -30,6 +31,7 @@ async function runMigrations() {
         await Promise.all([
             backfillAnswerCount(),
             grantStateAdminCharts(),
+            grantSavedWorkPermissions(),
             MasterLesson.updateMany(
                 { isRegenerated: { $exists: false } },
                 { $set: { isRegenerated: false } }
