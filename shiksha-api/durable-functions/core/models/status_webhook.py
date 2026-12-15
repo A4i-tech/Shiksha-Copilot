@@ -55,9 +55,9 @@ class WebhookPoster:
                     self.logger.error(
                         f"Failed to post GenStatus: {gen_status.instance_id}"
                     )
-                    self.logger.error(f"Error: {e}")
+                    self.logger.error(f"Error: {e}", exc_info=True)
                     self.log_gen_status(gen_status)
 
-    @staticmethod
-    def log_gen_status(gen_status: GenStatus):
-        WebhookPoster.logger.info(f"GenStatus log: {gen_status.dict()}")
+    def log_gen_status(self, gen_status: GenStatus):
+        # Ids and status only: the full status carries the generated content.
+        self.logger.info(f"GenStatus log: instance_id={gen_status.instance_id} status={gen_status.status}")

@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { TranslateModule } from '@ngx-translate/core';
 import { PlainTextSection, Section, SectionFormat, blankSection } from '../../utility/section-content.util';
+import { RichTextEditorComponent } from '../rich-text-editor/rich-text-editor.component';
 import { SectionEditorComponent } from './section-editor.component';
 
 describe('SectionEditorComponent', () => {
@@ -41,12 +43,10 @@ describe('SectionEditorComponent', () => {
     expect(count('activity')).toBe(1);
   });
 
-  it('changes the section when the curator types in a textarea', () => {
+  it('changes the section when the rich text editor emits a new value', () => {
     const section = show('plain_text') as PlainTextSection;
-    const box: HTMLTextAreaElement = fixture.nativeElement.querySelector('textarea');
 
-    box.value = 'Ask why a puddle dries.';
-    box.dispatchEvent(new Event('input'));
+    fixture.debugElement.query(By.directive(RichTextEditorComponent)).componentInstance.valueChange.emit('Ask why a puddle dries.');
 
     expect(section.content).toBe('Ask why a puddle dries.');
   });
@@ -83,5 +83,33 @@ describe('SectionEditorComponent', () => {
     expect(count('scenario')).toBe(4);
     click('remove-scenario');
     expect(count('scenario')).toBe(3);
+  });
+
+  it('starts an empty section in edit mode, and Save and Edit toggle the view', () => {
+    show('json_3');
+    const fieldset = () => fixture.nativeElement.querySelector('fieldset') as HTMLFieldSetElement;
+    expect(count('save-section')).toBe(1);
+    expect(fieldset().disabled).toBeFalse();
+
+    click('save-section');
+    expect(count('edit-section')).toBe(1);
+    expect(fieldset().disabled).toBeTrue();
+
+    click('edit-section');
+    expect(count('save-section')).toBe(1);
+    expect(fieldset().disabled).toBeFalse();
+  });
+
+  it('shows a filled plain text section as rendered markdown, with the editor only after Edit', () => {
+    const section = blankSection({ id: 's', title: 'S', outputFormat: 'plain_text' }) as PlainTextSection;
+    section.content = 'Ask **why** the puddle dries.';
+    fixture.componentRef.setInput('section', section);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelector('[data-testid="plain-text-view"] strong').textContent).toBe('why');
+    expect(fixture.nativeElement.querySelector('app-rich-text-editor')).toBeNull();
+
+    click('edit-section');
+    expect(fixture.nativeElement.querySelector('app-rich-text-editor')).not.toBeNull();
   });
 });

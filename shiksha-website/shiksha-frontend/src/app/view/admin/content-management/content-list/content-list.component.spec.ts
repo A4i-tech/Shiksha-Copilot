@@ -77,6 +77,15 @@ describe('ContentListComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('shows Approve on a draft lesson plan or resource, but not on a draft chapter or question', () => {
+    const draft = { _id: 'row-1', status: 'draft' };
+
+    expect(menuItems(draft, '3', 'lesson-plans')).toContain('Approve');
+    expect(menuItems(draft, '3', 'resources')).toContain('Approve');
+    expect(menuItems(draft, '3', 'chapters')).not.toContain('Approve');
+    expect(menuItems(draft, '3', 'questions')).not.toContain('Approve');
+  });
+
   it('should resolve the entity config from the route segment', () => {
     expect(component.config.key).toBe('chapters');
   });
