@@ -14,5 +14,7 @@ module.exports = {
   patch: handle(async (req, res, p) => ok(res, await items.patch(p, req.params.id, req.body))),
   remove: handle(async (req, res, p) => ok(res, await items.remove(p, req.params.id), "Deleted")),
   restore: handle(async (req, res, p) => ok(res, await items.restore(p, req.params.id), "Restored")),
+  removeBySource: handle(async (req, res, p) => ok(res, await items.removeBySource(p, req.params.type, req.params.id), "Removed")),
+  approveCopy: handle(async (req, res, p) => ok(res, await items.approveCopy(p, req.params.id), "Approved")),
   file: handle(async (req, res, p) => ok(res, await items.fileUrl(p, req.params.id))),
 };

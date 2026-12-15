@@ -1,4 +1,4 @@
-const { escapeHtml, selectBlocks, renderHtml, senderLabel } = require("../../../helper/share.render");
+const { classText, escapeHtml, selectBlocks, renderHtml, senderLabel } = require("../../../helper/share.render");
 
 const blocks = [
   { type: "paragraph", role: "content", text: { en: "Pressure is force per area.", te: "ఒత్తిడి" } },
@@ -63,4 +63,12 @@ describe("senderLabel / escapeHtml", () => {
     expect(senderLabel("")).toBe("");
   });
   it("escapes the five characters", () => expect(escapeHtml(`<>&"'`)).toBe("&lt;&gt;&amp;&quot;&#39;"));
+});
+
+describe("classText", () => {
+  it("does not say Class twice", () => {
+    expect(classText("8B")).toBe("Class 8B");
+    expect(classText("Class 8 science")).toBe("Class 8 science");
+    expect(classText(null)).toBe("");
+  });
 });

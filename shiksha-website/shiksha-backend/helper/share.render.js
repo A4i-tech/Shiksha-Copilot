@@ -66,4 +66,7 @@ const senderLabel = (name) => {
   return parts.length === 1 ? parts[0] : `${parts[0]} ${parts[parts.length - 1][0].toUpperCase()}.`;
 };
 
-module.exports = { escapeHtml, selectBlocks, renderHtml, senderLabel, pickLanguage };
+// "8B" reads as "Class 8B"; a label that already says "Class 8 science" is left as it is
+const classText = (label) => (label ? (/^class\b/i.test(label) ? label : `Class ${label}`) : "");
+
+module.exports = { classText, escapeHtml, selectBlocks, renderHtml, senderLabel, pickLanguage };

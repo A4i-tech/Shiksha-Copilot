@@ -1,6 +1,6 @@
 // Public share page: no login, no cookie, no write on read. The token is a capability for one artefact.
 const shares = require("../managers/share.manager");
-const { selectBlocks, renderHtml } = require("../helper/share.render");
+const { selectBlocks, renderHtml, classText } = require("../helper/share.render");
 
 const HEADERS = {
   "Cache-Control": "no-store",
@@ -31,7 +31,7 @@ module.exports = {
     // the language toggle is a plain link, only when the owner shared both languages
     const langLinks = grant.language === "both" ? [{ label: "English", href: "?lang=en" }, { label: "తెలుగు", href: "?lang=te" }, { label: "Both", href: "?lang=both" }] : [];
     const html = renderHtml({
-      title: item.title, subtitle: item.sectionLabel ? `Class ${item.sectionLabel}` : "", blocks, sender, langLinks,
+      title: item.title, subtitle: classText(item.sectionLabel), blocks, sender, langLinks,
       downloadHref: item.upload ? `${base}/file` : `${base}/download${lang !== grant.language ? `?lang=${lang}` : ""}`,
       ogUrl: undefined,
     });
@@ -50,7 +50,7 @@ module.exports = {
     if (r.status !== 200 || r.item.upload) return fail(res, r.status === 200 ? 404 : r.status);
     const lang = ownLang(r.grant, req.query.lang);
     const blocks = selectBlocks(r.item.blocks, { include: r.grant.include, language: lang, audienceKind: "link" });
-    const html = renderHtml({ title: r.item.title, subtitle: r.item.sectionLabel ? `Class ${r.item.sectionLabel}` : "", blocks });
+    const html = renderHtml({ title: r.item.title, subtitle: classText(r.item.sectionLabel), blocks });
     const name = (r.item.title.replace(/[^A-Za-z0-9 _-]+/g, "").trim().replace(/\s+/g, "-").slice(0, 60) || `shiksha-${r.item.kind}`) + ".html";
     return send(res, 200, html, "text/html; charset=utf-8", { "Content-Disposition": `attachment; filename="${name}"` });
   },

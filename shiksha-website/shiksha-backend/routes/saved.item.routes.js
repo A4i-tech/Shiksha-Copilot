@@ -19,10 +19,12 @@ const uploadLimiter = rateLimit({
 router.get("/saved-items/config", isAuthenticated, use, controller.config);
 router.post("/saved-items/uploads", isAuthenticated, requirePermission("saved-work.upload"), uploadLimiter, savedWorkUpload, validateRequest(v.uploadFields), controller.upload);
 router.post("/saved-items", isAuthenticated, use, validateRequest(v.promote), controller.promote);
+router.delete("/saved-items/by-source/:type/:id", isAuthenticated, use, controller.removeBySource);
 router.get("/saved-items", isAuthenticated, use, validateRequest(v.listQuery, "query"), controller.list);
 router.get("/saved-items/:id", isAuthenticated, use, controller.detail);
 router.patch("/saved-items/:id", isAuthenticated, use, validateRequest(v.patch), controller.patch);
 router.delete("/saved-items/:id", isAuthenticated, use, controller.remove);
+router.post("/saved-items/:id/approve-copy", isAuthenticated, use, controller.approveCopy);
 router.post("/saved-items/:id/restore", isAuthenticated, use, controller.restore);
 router.get("/saved-items/:id/file", isAuthenticated, use, controller.file);
 

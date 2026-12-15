@@ -327,6 +327,39 @@ describe("recipients: view, copy, notes and keys", () => {
   });
 });
 
+describe("the agent workspace deleted the entry: by-source removal and copy approval", () => {
+  it("removes the item, turns every grant off for good (restore cannot bring it back), and is idempotent", async () => {
+    const source = { type: "journey_artifact", id: "entry-1" };
+    const item = await saved("lakshmi", { source });
+    const school = (await share(item, { audience: "school" })).body.data;
+    const { token } = { token: tokenOf((await share(item, { audience: "link" })).body.data.url) };
+    const del = await request(app).delete("/api/saved-items/by-source/journey_artifact/entry-1").set("x-user", "lakshmi");
+    expect(del.body.data).toEqual({ removed: true, grantsRevoked: 2 });
+    expect((await api.pub(`/api/public/s/${token}`)).status).toBe(410);
+    expect((await api.get("ravi", `/api/shared-with-me/${school.id}`)).status).toBe(404);
+    await api.post("lakshmi", `/api/saved-items/${item.id}/restore`, {});
+    expect((await api.pub(`/api/public/s/${token}`)).status).toBe(410); // restore does not revive a grant that was revoked
+    const again = await request(app).delete("/api/saved-items/by-source/journey_artifact/entry-1").set("x-user", "lakshmi");
+    expect(again.body.data.removed).toBe(true);
+    expect((await request(app).delete("/api/saved-items/by-source/journey_artifact/nope").set("x-user", "lakshmi")).body.data).toEqual({ removed: false, grantsRevoked: 0 });
+  });
+  it("only touches the caller's own items", async () => {
+    await saved("lakshmi", { source: { type: "journey_artifact", id: "entry-2" } });
+    const res = await request(app).delete("/api/saved-items/by-source/journey_artifact/entry-2").set("x-user", "ravi");
+    expect(res.body.data.removed).toBe(false);
+    expect((await api.get("lakshmi", "/api/saved-items")).body.data.total).toBe(1);
+  });
+  it("a copy is approved by its owner, once, and nothing else can use that route", async () => {
+    const item = await saved();
+    const g = (await share(item, { audience: "school", access: "copy" })).body.data;
+    const copy = (await api.post("ravi", `/api/shared-with-me/${g.id}/copy`, { sectionId: "sec-7a" })).body.data;
+    expect((await share({ id: copy.id }, { audience: "school" }, "ravi")).status).toBe(409); // a draft copy cannot be shared yet
+    expect((await api.post("ravi", `/api/saved-items/${copy.id}/approve-copy`, {})).body.data.status).toBe("approved");
+    expect((await api.post("lakshmi", `/api/saved-items/${item.id}/approve-copy`, {})).status).toBe(409); // her own item is not a copy
+    expect((await api.post("lakshmi", `/api/saved-items/${copy.id}/approve-copy`, {})).status).toBe(404);
+  });
+});
+
 describe("changing a grant", () => {
   it("takes effect on the next read: access, audience, expiry", async () => {
     const item = await saved();

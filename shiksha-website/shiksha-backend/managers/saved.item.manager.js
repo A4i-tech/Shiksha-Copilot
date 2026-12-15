@@ -223,6 +223,26 @@ async function restore(p, id) {
   return summary(item);
 }
 
+// The agent workspace deleted the entry this item came from: the item goes and every grant on it is turned off for good
+// (a later restore must not bring a share back). Idempotent: nothing to remove is a success.
+async function removeBySource(p, type, id) {
+  const item = await SavedItem.findOne({ teacherId: p.userId, schoolId: p.schoolId, "source.type": String(type), "source.id": String(id) });
+  if (!item) return { removed: false, grantsRevoked: 0 };
+  const now = new Date();
+  const revoked = await ShareGrant.updateMany({ savedItemId: item._id, revokedAt: null }, { $set: { revokedAt: now } });
+  if (!item.deletedAt) { item.deletedAt = now; await item.save(); }
+  return { removed: true, grantsRevoked: revoked.modifiedCount ?? 0 };
+}
+
+// A recipient's copy starts as a draft they own. They approve it, under their own name, before it can be used or shared.
+async function approveCopy(p, id) {
+  const item = await ownItem(p, id);
+  if (item.origin !== "copied_from_share") throw new AppError("Only a copy of something shared with you is approved this way", 409);
+  item.status = "approved";
+  await item.save();
+  return summary(item);
+}
+
 // a 10-minute, read-only download link for the owner's own upload
 async function fileUrl(p, id) {
   const item = await ownItem(p, id);
@@ -249,4 +269,4 @@ async function purge(now = new Date()) {
   return result;
 }
 
-module.exports = { config, promote, upload, list, detail, patch, remove, restore, fileUrl, purge, summary, grantView, ownItem, shareEnabled, whatsappEnabled };
+module.exports = { removeBySource, approveCopy, config, promote, upload, list, detail, patch, remove, restore, fileUrl, purge, summary, grantView, ownItem, shareEnabled, whatsappEnabled };
