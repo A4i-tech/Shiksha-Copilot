@@ -35,7 +35,7 @@ const link = async (over = {}) => {
 
 beforeAll(async () => { app = await env.start(); });
 afterAll(() => env.stop());
-beforeEach(async () => { await env.reset(); jest.clearAllMocks(); process.env.FEATURE_SHARE_ENABLED = "true"; });
+beforeEach(async () => { await env.reset(); jest.clearAllMocks(); process.env.FEATURE_SHARE_ENABLED = "true"; }); // reset() unsets every setting first, so a local .env cannot change the result
 afterEach(() => { delete process.env.FEATURE_SHARE_ENABLED; delete process.env.PUBLIC_SHARE_BASE_URL; });
 
 describe("creating a grant", () => {

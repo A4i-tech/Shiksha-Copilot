@@ -33,7 +33,11 @@ async function start() {
   return app;
 }
 
+// a developer's own .env must not change what these tests see: every setting the saved-work code reads starts unset
+const SETTINGS = ["FEATURE_SHARE_ENABLED", "FEATURE_WHATSAPP_SHARE_ENABLED", "JOURNEY_TENANT_ID", "PUBLIC_SHARE_BASE_URL", "SHARE_LINK_TTL_DAYS", "SAVED_WORK_MAX_ITEMS", "SAVED_WORK_MAX_UPLOAD_MB"];
+
 async function reset() {
+  for (const name of SETTINGS) delete process.env[name];
   for (const name of ["saved_items", "share_grants"]) await mongoose.connection.collection(name).deleteMany({});
 }
 
