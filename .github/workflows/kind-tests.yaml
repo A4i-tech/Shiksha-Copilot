@@ -46,7 +46,10 @@ jobs:
         run: |
           npm ci --prefix tests/accessibility
           npx --prefix tests/accessibility playwright install chromium --with-deps
-          if [ -n "$A11Y_SMOKE" ]; then export A11Y_CHANGED=$(git diff --name-only HEAD^1 HEAD | tr '\n' ','); fi
+          if [ -n "$A11Y_SMOKE" ]; then
+            A11Y_CHANGED=$(git diff --name-only HEAD^1 HEAD | tr '\n' ',')
+            export A11Y_CHANGED
+          fi
           node tests/accessibility/run-accessibility.js
 
       - uses: actions/upload-artifact@v4

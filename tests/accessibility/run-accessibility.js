@@ -26,7 +26,7 @@ const TEST_ADMIN_OTP = process.env.TEST_ADMIN_OTP;
 const OUT_DIR = path.join(process.cwd(), 'tests', 'accessibility', 'results');
 
 // A11Y_SMOKE=1 (PRs): scan only pages whose view folder changed (A11Y_CHANGED, comma list of files).
-// A change outside view/ (shared, layout, core) or in an unmapped folder scans the fixed set instead.
+// A change outside view/ (shared, layout, core) also scans the fixed set. An unmapped folder scans the fixed set.
 const SMOKE = process.env.A11Y_SMOKE === '1';
 const SMOKE_PATHS = new Set(['/#/home', '/#/profile', '/#/dashboard', '/#/school-management/list']);
 // View folder -> first route segments, where the names differ.
@@ -35,17 +35,18 @@ const VIEW_ROUTES = {
   'leaders-dashboard': ['dashboard'], dashboard: ['dashboard'],
   'user-management': ['teacher-management'], 'shikshan-user-management': ['staff-management'],
 };
-const changedViews = new Set(
-  (process.env.A11Y_CHANGED || '').split(',')
-    .map((f) => f.match(/shiksha-frontend\/src\/app\/view\/(?:admin|user)\/([^/]+)\//)?.[1])
-    .filter(Boolean),
-);
+const viewOf = (f) => f.match(/shiksha-frontend\/src\/app\/view\/(?:admin|user)\/([^/]+)\//)?.[1];
+const changedFiles = (process.env.A11Y_CHANGED || '').split(',').filter(Boolean);
+const changedViews = new Set(changedFiles.map(viewOf).filter(Boolean));
+const sharedChanged = changedFiles.some((f) => !viewOf(f));
 const changedRoutes = new Set([...changedViews].flatMap((v) => VIEW_ROUTES[v] || [v]));
 const routeOf = (p) => p.replace('/#/', '').split('/')[0];
 const pick = (paths) => {
   if (!SMOKE) return paths;
+  const fixed = paths.filter((p) => SMOKE_PATHS.has(p));
   const hit = paths.filter((p) => changedRoutes.has(routeOf(p)));
-  return hit.length ? hit : paths.filter((p) => SMOKE_PATHS.has(p));
+  if (sharedChanged) return [...new Set([...fixed, ...hit])];
+  return hit.length ? hit : fixed;
 };
 
 // Fraction of axe rules a page must pass before the check is considered failing.
