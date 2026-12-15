@@ -8,7 +8,9 @@ from collections.abc import Sequence
 from contextvars import ContextVar
 from typing import Any, AsyncGenerator
 
+from app.config import settings
 from app.messaging.broker import LockLost
+from app.messaging.consumer import RetryAfter
 from app.models.presentation import JobDetail, JobStatus, LogEntry, UserId
 from pymongo import ASCENDING, DESCENDING, AsyncMongoClient, ReturnDocument
 from pymongo.errors import DuplicateKeyError
@@ -73,14 +75,28 @@ class JobManager:
         await self.client.close()
 
     async def claim(self, job_id: uuid.UUID, fence: str) -> JobDetail | None:
+        now = datetime.now(timezone.utc)
+        stale = now - timedelta(seconds=2 * settings.pres_ack_wait_seconds)
         doc = await self.collection.find_one_and_update(
-            {"id": str(job_id), **_ACTIVE},
-            {"$set": {"lease_owner": fence}},
+            {
+                "id": str(job_id),
+                **_ACTIVE,
+                # never take a lease whose holder is still renewing it
+                "$or": [{"lease_owner": None}, {"lease_at": {"$exists": False}}, {"lease_at": {"$lt": stale}}],
+            },
+            {"$set": {"lease_owner": fence, "lease_at": now}},
             return_document=ReturnDocument.AFTER,
         )
-        if doc:
-            self.last_write = time.monotonic()
-        return JobDetail(**doc) if doc else None
+        if doc is None:
+            if await self.collection.count_documents({"id": str(job_id), **_ACTIVE, "lease_owner": {"$ne": None}}, limit=1):
+                raise RetryAfter(settings.pres_ack_wait_seconds)  # another delivery runs it; look again later
+            return None
+        self.last_write = time.monotonic()
+        return JobDetail(**doc)
+
+    async def renew(self, job_id: uuid.UUID, fence: str) -> bool:
+        result = await self.collection.update_one({"id": str(job_id), "lease_owner": fence}, {"$set": {"lease_at": datetime.now(timezone.utc)}})
+        return result.matched_count > 0
 
     async def holds(self, job_id: uuid.UUID, fence: str) -> bool:
         return await self.collection.count_documents({"id": str(job_id), "lease_owner": fence}, limit=1) > 0

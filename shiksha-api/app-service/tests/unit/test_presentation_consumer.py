@@ -51,6 +51,9 @@ class FakeJobs:
         self.orphaned_args.append(older_than)
         return self._orphaned
 
+    async def renew(self, job_id, fence):
+        return self.held
+
     async def holds(self, job_id, fence):
         return self.held
 
@@ -253,7 +256,7 @@ async def test_fence_watch_survives_a_failed_check():
     class FlakyJobs(FakeJobs):
         calls = 0
 
-        async def holds(self, job_id, fence):
+        async def renew(self, job_id, fence):
             self.calls += 1
             if self.calls == 1:
                 raise RuntimeError("mongo is down")
