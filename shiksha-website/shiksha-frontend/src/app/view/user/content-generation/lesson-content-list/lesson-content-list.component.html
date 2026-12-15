@@ -1,14 +1,14 @@
 <div class="p-4 md:p-8 bg-white rounded-sm min-h-[90vh]">
   <h1
     data-testid="lesson-content-heading"
-    class="text-xl md:text-3xl font-bold text-content main-heading leading-[48px]"
+    class="text-xl md:text-3xl font-bold text-content main-heading leading-8"
   >
     {{ "Lesson Content" | translate }}
   </h1>
   <div
     *ngIf="allowedContentTypes.length"
     data-testid="lesson-content-info"
-    class="rounded-lg border border-primary relative bg-[#E5EDF67D] text-sm md:text-[16px] py-6 px-7 mt-5 text-content-100 grid grid-cols-[auto,1fr] gap-2 items-start"
+    class="rounded-lg border border-primary relative bg-[#E5EDF67D] text-sm md:text-[16px] py-3 px-4 mt-3 md:py-6 md:px-7 md:mt-5 text-content-100 grid grid-cols-[auto,1fr] gap-2 items-start"
   >
     <img
       class="me-2 align-text-top"
@@ -33,7 +33,7 @@
 
   <section
     data-testid="generate-new-content"
-    class="mt-6"
+    class="mt-4 md:mt-6"
     [hasPermission]="['lesson-resource.generate', 'lesson-plan.generate', 'presentation.generate.arbitrary']"
   >
     <h2
