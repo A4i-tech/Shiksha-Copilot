@@ -197,7 +197,9 @@ class TeacherLessonPlanManager extends BaseManager {
 		  }
 		await assertRegeneratedAccess(this.dao, teacherId, masterLesson);
 
-		const template = await this.lessonPlanTemplateDao.getById(masterLesson?.templateId)
+		const template = payload.templateWorkFlowId
+			? await this.lessonPlanTemplateDao.getOne({ workFlowId: payload.templateWorkFlowId })
+			: await this.lessonPlanTemplateDao.getById(masterLesson?.templateId);
 
 		const chapter = await this.chapterDao.getById(masterLesson.chapterId);
 		if (!chapter) {
@@ -215,8 +217,9 @@ class TeacherLessonPlanManager extends BaseManager {
 		const version = highestVersionEntry
 			? highestVersionEntry._version + 1
 			: 1;
-		const requestData = this._createBotPayload(chapter, subject, payload, template);
-		const result = await postToCopilotBot(requestData);
+		const result = await postToCopilotBot(
+			this._createBotPayload(chapter, subject, payload, template, teacherId)
+		);
 
 		if (result.status !== 202) {
 			logger.error(`Unexpected status code from Copilot bot: ${result.status}`);
@@ -235,7 +238,7 @@ class TeacherLessonPlanManager extends BaseManager {
 			subject: subject.subjectName,
 			learningOutcomes: payload.learningOutcomes,
 			isRegenerated: true,
-			templateId:masterLesson?.templateId
+			templateId: payload.templateWorkFlowId ? template._id : masterLesson?.templateId
 		});
 		if (!lesson) {
 			throw new Error("Failed to create new teacher master lesson");
@@ -270,7 +273,13 @@ class TeacherLessonPlanManager extends BaseManager {
 			_version: version,
 		});
 
-		return formatApiReponse(true, "Generation is in progress!",{data: result.data,requestData});
+		return formatApiReponse(true, "Generation is in progress!", {
+			data: result.data,
+			planId: String(newTeacherLessonPlan._id),
+			lessonId: String(newTeacherLessonPlan.lessonId),
+			instanceId: result.data.instance_id,
+			status: "running",
+		});
 	}
 
 	async getResourcePlanById(teacherId, resourcePlanId) {
@@ -422,8 +431,9 @@ class TeacherLessonPlanManager extends BaseManager {
 			payload.regenFeedback
 		);
 		payload.learningOutcomes = masterLesson.learningOutcomes;
-		let requestData = this._createBotPayload(chapter, subject, payload,template);
-		const result = await postToCopilotBot(requestData);
+		const result = await postToCopilotBot(
+			this._createBotPayload(chapter, subject, payload, template, teacherId)
+		);
 
 		  if (result.status !== 202) {
 			logger.error(`Unexpected status code from Copilot bot: ${result.status}`);
@@ -820,8 +830,9 @@ async deleteResourceMedia(teacherId, resourceId, data) {
 			);
 		}
 
-		let requestData = this._createBotPayload(chapter, subject, payload);
-		const result = await postToCopilotBot(requestData);
+		const result = await postToCopilotBot(
+			this._createBotPayload(chapter, subject, payload, undefined, teacherId)
+		);
 
 		if (result.status !== 202) {
 			logger.error(`Unexpected status code from Copilot bot: ${result.status}`);
@@ -855,7 +866,7 @@ const payloadSections =[]
 		 return {sections:payloadSections}
 	}
 
-	_createBotPayload(chapter, subject, payload, template) {
+	_createBotPayload(chapter, subject, payload, template, teacherId) {
 	const subjectString = subject.name.trim().toLowerCase();
     const pattern = /^english(?:\s+\d+(_\d+)?)?$/;
     const isEnglish = pattern.test(subjectString);
@@ -867,7 +878,7 @@ const payloadSections =[]
 	}
 
 		return {
-			user_id: "ADMIN",
+			user_id: String(teacherId),
 			workflow:formatTemplate(template),
 			lp_id: payload.lessonId,
 			lp_level: payload.isAll ? "CHAPTER" : "SUBTOPIC",
@@ -880,6 +891,8 @@ const payloadSections =[]
 			},
 			subtopics: payload.isAll ? [] : payload?.subTopics,
 			lesson_plan: payload?.lessonPlan || null,
+			...(payload.classContext && { class_context: payload.classContext }),
+			...(payload.promptVariables && { prompt_variables: payload.promptVariables }),
 		};
 	}
 

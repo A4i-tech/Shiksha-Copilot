@@ -7,6 +7,7 @@ const { isAuthenticated, requirePermission } = require("../middlewares/auth.js")
 const {
 	validateTeacherLessonPlan,
 	retrySchema,
+	generateSchema,
 } = require("../validations/teacher.lesson.plan.validation.js");
 const validateRequest = require("../validations/common.validation.js");
 
@@ -47,6 +48,7 @@ router.post(
     "/teacher-lesson-plan/generate",
     isAuthenticated,
     requirePermission("lesson-plan.generate"),
+    validateRequest(generateSchema),
     asyncMiddleware(
         teacherLessonPlanController.generateContent.bind(
             teacherLessonPlanController
