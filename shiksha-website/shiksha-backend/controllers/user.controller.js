@@ -68,6 +68,17 @@ class UserController extends BaseController {
     res.status(200).json({ success: true, message: `Role change completed: ${updated} updated, ${failed.length} failed.`, data: { updated, failed } });
   }
 
+  async bulkDelete(req, res) {
+    const { updated, failed } = await this.manager.bulkDelete(req.body.userIds, req.user);
+    res.status(200).json({ success: true, message: `Delete completed: ${updated} deleted, ${failed.length} failed.`, data: { updated, failed } });
+  }
+
+  async bulkEdit(req, res) {
+    const { userIds, ...changes } = req.body;
+    const { updated, failed } = await this.manager.bulkEdit(userIds, changes, req.user);
+    res.status(200).json({ success: true, message: `Edit completed: ${updated} updated, ${failed.length} failed.`, data: { updated, failed } });
+  }
+
   async bulkChangeRoleImport(req, res) {
     if (!req.file) return res.status(400).json({ success: false, message: "File not provided. Choose an .xlsx file and upload again." });
     const result = await this.manager.bulkChangeRoleImport(req.file.buffer, req.user);

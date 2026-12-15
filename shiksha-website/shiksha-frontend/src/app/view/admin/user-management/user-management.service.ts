@@ -45,6 +45,10 @@ export class UserManagementService {
     return this.http.get(`${this.baseUrl}/school/list?limit=999`, { params });
   }
 
+  getActiveSchools(): Observable<any> {
+    return this.http.get(`${this.baseUrl}/school/list?limit=0&includeDeleted=0`);
+  }
+
   getUsersOfSchool(schoolId: string): Observable<any> {
     const params = new HttpParams()
       .set('filter[school]', schoolId)
