@@ -7,6 +7,9 @@ const ProactiveNotification = require("../models/proactive.notification.model");
 const ProactivePrefs = require("../models/proactive.prefs.model");
 const CoverAssignment = require("../models/cover.assignment.model");
 const StaffAbsence = require("../models/staff.absence.model");
+const ProactiveContextEvent = require("../models/proactive.context.event.model");
+const User = require("../models/user.model");
+const { localParts, addDays } = require("../helper/school.time.helper");
 
 const notFound = (message) => new AppError(message, 404);
 
@@ -39,7 +42,14 @@ exports.notificationView = notificationView;
 
 exports.config = async (user) => {
 	if (process.env.PROACTIVE_ENABLED !== "true") return { enabled: false };
-	return { enabled: await flags.isEnabled(schoolDependency(user.roles)) };
+	let schoolId;
+	try {
+		schoolId = schoolDependency(user.roles);
+	} catch (err) {
+		if (err.statusCode !== 409) throw err;
+		return { enabled: false };
+	}
+	return { enabled: await flags.isEnabled(schoolId) };
 };
 
 exports.home = async (user, schoolId, date) => {
@@ -132,5 +142,159 @@ exports.calendar = async (user, schoolId, date) => {
 		covers: coverItems,
 		absence: absence ? { id: String(absence._id), periods: absence.periods, reasonCode: absence.reasonCode } : null,
 		freePeriods,
+	};
+};
+
+const absenceView = (a) => ({
+	id: String(a._id),
+	date: a.date,
+	periods: a.periods,
+	reasonCode: a.reasonCode,
+});
+
+const nameMap = async (ids) => {
+	const users = await User.find({ _id: { $in: ids.filter(Boolean) } }).select("identity.name").lean();
+	return new Map(users.map((u) => [String(u._id), u.identity.name]));
+};
+
+const coverView = (c, names) => ({
+	id: String(c._id),
+	date: c.date,
+	period: c.period,
+	sectionId: c.sectionId,
+	subject: c.subject,
+	status: c.status,
+	originalTeacherName: names.get(String(c.originalTeacherId)),
+	substituteName: c.status === "accepted" ? names.get(String(c.substituteId)) : null,
+});
+
+const coverNames = (covers) => nameMap(covers.flatMap((c) => [c.originalTeacherId, c.substituteId]));
+
+exports.markAbsent = async (user, schoolId, body) => {
+	const now = localParts(new Date());
+	if (body.date < now.date) throw new AppError("Cannot mark a past date as absent.", 400);
+
+	const existing = await StaffAbsence.findOne({ teacherId: user._id, date: body.date }).lean();
+	if (existing) return { absence: absenceView(existing), alreadyMarked: true, covers: [] };
+
+	const [hour, minute] = now.time.split(":").map(Number);
+	const nowMinute = hour * 60 + minute;
+	const mine = (await repository.getSlotsForDate(schoolId, body.date)).filter((s) => s.teacherId === String(user._id));
+	const periods = [
+		...new Set(
+			mine
+				.filter((s) => !body.periods || body.periods.includes(s.period))
+				.filter((s) => !(body.date === now.date && s.endMinute <= nowMinute))
+				.map((s) => s.period)
+		),
+	].sort((a, b) => a - b);
+	if (!periods.length) throw new AppError("No periods are left to mark absent on that date.", 400);
+
+	try {
+		const created = await StaffAbsence.create({
+			schoolId,
+			teacherId: user._id,
+			markedBy: user._id,
+			date: body.date,
+			periods,
+			reasonCode: body.reasonCode,
+		});
+		return { absence: absenceView(created), alreadyMarked: false, covers: [] };
+	} catch (err) {
+		if (err.code !== 11000) throw err;
+		const won = await StaffAbsence.findOne({ teacherId: user._id, date: body.date }).lean();
+		return { absence: absenceView(won), alreadyMarked: true, covers: [] };
+	}
+};
+
+exports.myAbsences = async (user, schoolId, { from, to }) => {
+	const absences = await StaffAbsence.find({ schoolId, teacherId: user._id, date: { $gte: from, $lte: to } })
+		.sort({ date: 1 })
+		.lean();
+	const covers = await CoverAssignment.find({ schoolId, absenceId: { $in: absences.map((a) => a._id) } }).lean();
+	const names = await nameMap(covers.filter((c) => c.status === "accepted").map((c) => c.substituteId));
+
+	return absences.map((a) => ({
+		id: String(a._id),
+		date: a.date,
+		reasonCode: a.reasonCode,
+		periods: a.periods.map((period) => {
+			const c = covers.find((x) => String(x.absenceId) === String(a._id) && x.period === period);
+			return {
+				period,
+				coverId: c ? String(c._id) : null,
+				status: c?.status ?? null,
+				substituteName: c?.status === "accepted" ? names.get(String(c.substituteId)) : null,
+			};
+		}),
+	}));
+};
+
+exports.getCover = async (user, schoolId, id) => {
+	const cover = await CoverAssignment.findOne({
+		_id: id,
+		schoolId,
+		$or: [
+			{ substituteId: user._id, status: { $in: ["proposed", "accepted"] } },
+			{ originalTeacherId: user._id },
+		],
+	}).lean();
+	if (!cover) throw notFound("Cover not found.");
+	return coverView(cover, await coverNames([cover]));
+};
+
+exports.respondCover = async (user, schoolId, id, accept) => {
+	const asked = { _id: id, schoolId, substituteId: user._id };
+	const cover = await CoverAssignment.findOne(asked).lean();
+	if (!cover) throw notFound("Cover not found.");
+
+	const change = accept
+		? { $set: { status: "accepted" }, $inc: { version: 1 } }
+		: {
+				$push: { skipIds: user._id },
+				$set: { status: "open", active: false, substituteId: null },
+				$inc: { version: 1 },
+			};
+	const done = await CoverAssignment.findOneAndUpdate({ ...asked, status: "proposed", version: cover.version }, change, {
+		new: true,
+	}).lean();
+	if (!done) return { conflict: true };
+	return { cover: coverView(done, await coverNames([done])) };
+};
+
+exports.reportContext = async (user, schoolId, body) => {
+	const me = String(user._id);
+	const mine = (await repository.getSlotsForDate(schoolId, body.date)).filter(
+		(s) => s.teacherId === me && (!body.slotId || s.id === body.slotId) && (!body.sectionId || s.sectionId === body.sectionId)
+	);
+	if (!mine.length) throw new AppError("You do not teach this class on that date.", 403);
+
+	const sectionId = mine[0].sectionId;
+	const target = body.slotId ?? sectionId;
+	const event = await ProactiveContextEvent.findOneAndUpdate(
+		{ dedupeKey: `${schoolId}|${body.kind}|${body.date}|${target}` },
+		{
+			$setOnInsert: {
+				schoolId,
+				kind: body.kind,
+				date: body.date,
+				slotId: body.slotId,
+				sectionId,
+				expectedCount: body.expectedCount,
+				targetMinutes: body.targetMinutes,
+				reportedBy: user._id,
+				expireAt: new Date(`${addDays(body.date, 2)}T00:00:00Z`),
+			},
+		},
+		{ upsert: true, new: true }
+	).lean();
+	return {
+		id: String(event._id),
+		kind: event.kind,
+		date: event.date,
+		slotId: event.slotId ?? null,
+		sectionId: event.sectionId,
+		expectedCount: event.expectedCount ?? null,
+		targetMinutes: event.targetMinutes ?? null,
 	};
 };

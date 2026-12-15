@@ -27,3 +27,22 @@ exports.markRead = async (req, res) =>
 
 exports.calendar = async (req, res) =>
 	res.status(200).json(formatApiReponse(true, "Calendar fetched", await proactiveManager.calendar(req.user, req.proactiveSchoolId, req.query.date)));
+
+exports.markAbsent = async (req, res) =>
+	res.status(200).json(formatApiReponse(true, "Marked absent", await proactiveManager.markAbsent(req.user, req.proactiveSchoolId, req.body)));
+
+exports.myAbsences = async (req, res) =>
+	res.status(200).json(formatApiReponse(true, "Absences fetched", await proactiveManager.myAbsences(req.user, req.proactiveSchoolId, req.query)));
+
+exports.getCover = async (req, res) =>
+	res.status(200).json(formatApiReponse(true, "Cover fetched", await proactiveManager.getCover(req.user, req.proactiveSchoolId, req.params.id)));
+
+exports.respondCover = async (req, res) => {
+	const result = await proactiveManager.respondCover(req.user, req.proactiveSchoolId, req.params.id, req.body.accept);
+	if (result.conflict)
+		return res.status(409).json(formatApiReponse(false, "This cover is no longer open for you.", null, "cover_not_open"));
+	res.status(200).json(formatApiReponse(true, "Response saved", result.cover));
+};
+
+exports.reportContext = async (req, res) =>
+	res.status(200).json(formatApiReponse(true, "Context event saved", await proactiveManager.reportContext(req.user, req.proactiveSchoolId, req.body)));

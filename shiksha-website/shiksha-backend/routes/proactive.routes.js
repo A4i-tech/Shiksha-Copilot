@@ -4,10 +4,19 @@ const asyncMiddleware = require("../middlewares/asyncMiddleware.js");
 const { isAuthenticated, requirePermission } = require("../middlewares/auth.js");
 const { requireProactiveEnabled } = require("../middlewares/proactive.enabled.js");
 const proactiveController = require("../controllers/proactive.controller.js");
-const { validateDateQuery, validateObjectIdParam, validatePrefs } = require("../validations/proactive.validation.js");
+const {
+	validateDateQuery,
+	validateObjectIdParam,
+	validatePrefs,
+	validateMarkAbsent,
+	validateAbsenceRange,
+	validateRespond,
+	validateContextEvent,
+} = require("../validations/proactive.validation.js");
 
 const teacher = [isAuthenticated, requirePermission("proactive.use")];
 const enabledTeacher = [...teacher, requireProactiveEnabled];
+const reporter = [isAuthenticated, requirePermission("proactive.context.report"), requireProactiveEnabled];
 
 router.get("/proactive/config", ...teacher, asyncMiddleware(proactiveController.config));
 
@@ -41,5 +50,26 @@ router.post(
 );
 
 router.get("/proactive/calendar", ...enabledTeacher, validateDateQuery, asyncMiddleware(proactiveController.calendar));
+
+router.post("/proactive/absences", ...enabledTeacher, validateMarkAbsent, asyncMiddleware(proactiveController.markAbsent));
+
+router.get(
+	"/proactive/absences/mine",
+	...enabledTeacher,
+	validateAbsenceRange,
+	asyncMiddleware(proactiveController.myAbsences)
+);
+
+router.get("/proactive/covers/:id", ...enabledTeacher, validateObjectIdParam, asyncMiddleware(proactiveController.getCover));
+
+router.post(
+	"/proactive/covers/:id/respond",
+	...enabledTeacher,
+	validateObjectIdParam,
+	validateRespond,
+	asyncMiddleware(proactiveController.respondCover)
+);
+
+router.post("/proactive/context-events", ...reporter, validateContextEvent, asyncMiddleware(proactiveController.reportContext));
 
 module.exports = router;
