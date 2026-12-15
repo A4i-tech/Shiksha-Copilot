@@ -225,6 +225,7 @@ class UserManager extends BaseManager {
         const sameSchool = String(assignment.dep) === targetSchool;
         if (sameSchool && !statusChange) throw new AppError("This user is already at this school. No change was made.", 400);
         if (!sameSchool) {
+          if ((await this.schoolDao.getOne({ _id: targetSchool })).isDeleted) throw new AppError("The selected school is deactivated. Pick an active school and try again.", 400);
           const result = await this.update(user._id, { roles: [{ _id: String(assignment._id), roleId: String(assignment.role._id), dep: targetSchool }] }, actor);
           if (!result.success) throw new AppError(result.message, 400);
         }

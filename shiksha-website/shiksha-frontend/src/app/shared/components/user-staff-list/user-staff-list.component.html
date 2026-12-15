@@ -27,7 +27,7 @@
 							<span class="text-nowrap">{{'Change Role' | translate}}</span>
 					</button>
 					<button (click)="openBulkDialog('edit')" [hasPermission]="['user.edit']"
-							*ngIf="getType()?.type === 'user'" data-testid="bulk-edit-btn"
+							*ngIf="getType()?.type === 'user' && (canAssignRole || canChangeStatus)" data-testid="bulk-edit-btn"
 							[disabled]="!selectedIds.size"
 							class="btn-outline-primary h-9 w-full sm:w-auto">
 							<span class="text-nowrap">{{'Edit Selected' | translate}}</span>

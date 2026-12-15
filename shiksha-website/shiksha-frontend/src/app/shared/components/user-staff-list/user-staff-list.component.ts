@@ -516,7 +516,7 @@ export class UserStaffListComponent implements OnInit,AfterViewInit{
     this.editSchoolControl.reset();
     this.editStatusControl.reset();
     this.bulkDialog = kind;
-    if (kind === 'edit' && this.canAssignRole) this.userManagementService.getSchoolList(false, {}).subscribe({ next: (res: any) => (this.bulkSchoolOptions = res.data.results), error: (err) => this.utility.handleError(err) });
+    if (kind === 'edit' && this.canAssignRole) this.userManagementService.getActiveSchools().subscribe({ next: (res: any) => (this.bulkSchoolOptions = res.data.results), error: (err) => this.utility.handleError(err) });
   }
 
   confirmBulk() {
