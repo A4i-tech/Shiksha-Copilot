@@ -213,22 +213,33 @@ class UserManager extends BaseManager {
 
   async bulkEdit(userIds, { schoolId, isActive }, actor) {
     const targetSchool = schoolId?.toLowerCase();
+    const grants = getRolePermissions(actor.roles);
     return this.bulkRun(userIds, "Teachers Edit", actor, isActive === undefined ? "user.edit" : "user.delete", async (user) => {
       const statusChange = isActive !== undefined && user.isDeleted === isActive;
       if (isActive !== undefined && !statusChange && !targetSchool) throw new AppError(`This user is already ${isActive ? "active" : "inactive"}. No change was made.`, 400);
-      if (statusChange && isActive && (await this.schoolDao.getOne({ _id: targetSchool ?? schoolDependency(user.roles) })).isDeleted) {
-        throw new AppError("This teacher's school is deactivated. Activate the school first and try again.", 400);
-      }
+      let assignment;
+      let school;
       if (targetSchool) {
         if (user.roles.length !== 1) throw new AppError("This teacher does not have exactly one school role. Change the school on the user page instead.", 400);
-        const [assignment] = user.roles;
+        [assignment] = user.roles;
         const sameSchool = String(assignment.dep) === targetSchool;
         if (sameSchool && !statusChange) throw new AppError("This user is already at this school. No change was made.", 400);
         if (!sameSchool) {
-          if ((await this.schoolDao.getOne({ _id: targetSchool })).isDeleted) throw new AppError("The selected school is deactivated. Pick an active school and try again.", 400);
-          const result = await this.update(user._id, { roles: [{ _id: String(assignment._id), roleId: String(assignment.role._id), dep: targetSchool }] }, actor);
-          if (!result.success) throw new AppError(result.message, 400);
+          school = await this.schoolDao.getOne({ _id: targetSchool });
+          if (!school) throw new AppError("The selected school does not exist. Pick an existing school and try again.", 400);
+          if (!hasAssignmentScope(grants, "role.assign", assignment.role, school) || !isResourceAllowed(grants, "user.edit", school)) throw new AppError("You can only assign roles inside your own scope. Choose a school or region you manage.", 403);
+          if (school.isDeleted) throw new AppError("The selected school is deactivated. Pick an active school and try again.", 400);
         }
+      }
+      const movesSchool = assignment && String(assignment.dep) !== targetSchool;
+      if (statusChange && isActive) {
+        const activeSchool = school ?? await this.schoolDao.getOne({ _id: targetSchool ?? schoolDependency(user.roles) });
+        if (!activeSchool) throw new AppError("This teacher's school does not exist. Ask an admin to fix the school role assignment.", 400);
+        if (activeSchool.isDeleted) throw new AppError("This teacher's school is deactivated. Activate the school first and try again.", 400);
+      }
+      if (movesSchool) {
+        const result = await this.update(user._id, { roles: [{ _id: String(assignment._id), roleId: String(assignment.role._id), dep: targetSchool }] }, actor);
+        if (!result.success) throw new AppError(result.message, 400);
       }
       if (statusChange) await this.dao.update(user._id, { isDeleted: !isActive });
     });

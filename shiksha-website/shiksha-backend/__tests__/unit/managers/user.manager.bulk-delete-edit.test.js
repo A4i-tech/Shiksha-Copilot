@@ -173,6 +173,7 @@ describe("UserManager bulkDelete and bulkEdit", () => {
       expect(manager.update.mock.calls[0][1].roles[0].dep).toBe("s2".padEnd(24, "0"));
       expect(manager.update.mock.calls[0][1].isDeleted).toBeUndefined();
       expect(dao.update).toHaveBeenCalledWith("u1", { isDeleted: false });
+      expect(schoolDao.getOne).toHaveBeenCalledTimes(1);
       expect(result.updated).toBe(1);
     });
 
@@ -200,8 +201,38 @@ describe("UserManager bulkDelete and bulkEdit", () => {
       schoolDao.getOne.mockResolvedValue({ isDeleted: true });
       manager.update = jest.fn();
       const result = await manager.bulkEdit(["u1"], { schoolId: "d".repeat(24) }, actor);
+      expect(schoolDao.getOne).toHaveBeenCalledWith({ _id: "d".repeat(24) });
       expect(manager.update).not.toHaveBeenCalled();
       expect(result.failed[0].message).toMatch(/school is deactivated/);
+    });
+
+    it("fails a school move when the selected school does not exist", async () => {
+      dao.getByIds.mockResolvedValue([teacher("u1")]);
+      schoolDao.getOne.mockResolvedValue(null);
+      manager.update = jest.fn();
+      const result = await manager.bulkEdit(["u1"], { schoolId: "e".repeat(24) }, actor);
+      expect(schoolDao.getOne).toHaveBeenCalledWith({ _id: "e".repeat(24) });
+      expect(manager.update).not.toHaveBeenCalled();
+      expect(result.failed[0].message).toMatch(/school does not exist/);
+    });
+
+    it("fails activate when the teacher's school document is missing", async () => {
+      dao.getByIds.mockResolvedValue([teacher("u1", { isDeleted: true })]);
+      schoolDao.getOne.mockResolvedValue(null);
+      const result = await manager.bulkEdit(["u1"], { isActive: true }, actor);
+      expect(dao.update).not.toHaveBeenCalled();
+      expect(result.failed[0].message).toMatch(/school does not exist/);
+    });
+
+    it("checks the actor scope before revealing that a target school is deactivated", async () => {
+      School.findById.mockReturnValue({ lean: async () => ({ state: "KA" }) });
+      dao.getByIds.mockResolvedValue([teacher("u1")]);
+      schoolDao.getOne.mockResolvedValue({ isDeleted: true, state: "TN" });
+      manager.update = jest.fn();
+      const result = await manager.bulkEdit(["u1"], { schoolId: "f".repeat(24) }, stateActor(["user.edit", "role.assign", "user.delete"]));
+      expect(manager.update).not.toHaveBeenCalled();
+      expect(result.failed[0].message).toMatch(/own scope/);
+      expect(result.failed[0].message).not.toMatch(/deactivated/);
     });
 
     it("fails a teacher with two roles on a school move", async () => {

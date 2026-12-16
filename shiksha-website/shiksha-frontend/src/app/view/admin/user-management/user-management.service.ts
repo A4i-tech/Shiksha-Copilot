@@ -2,6 +2,12 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from 'src/environments/environment';
+import { SchoolList } from 'src/app/shared/interfaces/school-list.interface';
+
+export interface SchoolListResponse {
+  message?: string;
+  data: { results: SchoolList[] };
+}
 
 @Injectable({
   providedIn: 'root',
@@ -11,11 +17,8 @@ export class UserManagementService {
 
   constructor(private http: HttpClient) {}
 
-  getSchoolList(includeDeleted: boolean, filters?: any): Observable<any> {
-    let params = new HttpParams();
-    if (includeDeleted) {
-      params = params.append('includeDeleted', 1);
-    }
+  getSchoolList(includeDeleted: boolean, filters?: any, limit = 999): Observable<SchoolListResponse> {
+    let params = new HttpParams().set('limit', String(limit)).set('includeDeleted', includeDeleted ? '1' : '0');
     if (filters) {
       if (filters.state) {
         params = params.set('filter[state]', filters.state);
@@ -42,11 +45,7 @@ export class UserManagementService {
         params = params.set('filter[block]', filters.block);
       }
     }
-    return this.http.get(`${this.baseUrl}/school/list?limit=999`, { params });
-  }
-
-  getActiveSchools(): Observable<any> {
-    return this.http.get(`${this.baseUrl}/school/list?limit=0&includeDeleted=0`);
+    return this.http.get<SchoolListResponse>(`${this.baseUrl}/school/list`, { params });
   }
 
   getUsersOfSchool(schoolId: string): Observable<any> {

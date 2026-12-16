@@ -2,7 +2,7 @@ import { AfterViewInit, Component, ElementRef, HostListener, OnDestroy, OnInit, 
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription, Subject, debounceTime, distinctUntilChanged, Observable, forkJoin, finalize } from 'rxjs';
 import { UtilityService } from 'src/app/core/services/utility.service';
-import { UserManagementService } from 'src/app/view/admin/user-management/user-management.service';
+import { UserManagementService, SchoolListResponse } from 'src/app/view/admin/user-management/user-management.service';
 import { DropDownConfig } from '../../interfaces/dropdown.interface';
 import { StaffUserCommonService } from '../../services/staff-user-common.service';
 import { BULK_UPLOAD_FILE_TYPES } from '../../utility/constant.util';
@@ -154,6 +154,8 @@ export class UserStaffListComponent implements OnInit,AfterViewInit{
   editSchoolControl = new FormControl<string | null>(null);
   editStatusControl = new FormControl<boolean | null>(null);
   bulkSchoolOptions: { _id: string; name: string }[] = [];
+  bulkSchoolsLoading = false;
+  private bulkSchoolSubscription?: Subscription;
   roleUploadMode = false;
   roleControl = new FormControl<string | null>(null);
   readonly defaultInstructions = [
@@ -475,8 +477,8 @@ export class UserStaffListComponent implements OnInit,AfterViewInit{
     return this.utility.hasPermission(['role.assign']);
   }
 
-  get canSelect(): boolean {
-    return this.utility.hasPermission(['user.edit', 'user.delete', 'role.assign']);
+  get canBulkEdit(): boolean {
+    return this.canAssignRole || this.canChangeStatus;
   }
 
   get canChangeStatus(): boolean {
@@ -510,13 +512,30 @@ export class UserStaffListComponent implements OnInit,AfterViewInit{
   closeDialogs() {
     this.showRoleDialog = false;
     this.bulkDialog = null;
+    this.bulkSchoolSubscription?.unsubscribe();
+    this.bulkSchoolsLoading = false;
   }
 
   openBulkDialog(kind: 'delete' | 'edit') {
     this.editSchoolControl.reset();
     this.editStatusControl.reset();
     this.bulkDialog = kind;
-    if (kind === 'edit' && this.canAssignRole) this.userManagementService.getActiveSchools().subscribe({ next: (res: any) => (this.bulkSchoolOptions = res.data.results), error: (err) => this.utility.handleError(err) });
+    this.bulkSchoolOptions = [];
+    this.bulkSchoolsLoading = false;
+    this.bulkSchoolSubscription?.unsubscribe();
+    if (kind === 'edit' && this.canAssignRole) {
+      this.bulkSchoolsLoading = true;
+      this.bulkSchoolSubscription = this.userManagementService.getSchoolList(false, undefined, 0).subscribe({
+        next: (res: SchoolListResponse) => {
+          this.bulkSchoolOptions = res.data.results;
+          this.bulkSchoolsLoading = false;
+        },
+        error: (err) => {
+          this.bulkSchoolsLoading = false;
+          this.utility.handleError(err);
+        },
+      });
+    }
   }
 
   confirmBulk() {
@@ -886,6 +905,8 @@ export class UserStaffListComponent implements OnInit,AfterViewInit{
     if(this.nonPaginationSubscription){
       this.nonPaginationSubscription.unsubscribe()
     }
+
+    this.bulkSchoolSubscription?.unsubscribe();
   }
 
 }
