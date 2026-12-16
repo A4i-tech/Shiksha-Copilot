@@ -178,7 +178,10 @@ describe("proactive teacher write routes", () => {
 		const a = await mkTeacher(schoolA, "1", { timetable: [slotAt(3)] });
 		const b = await mkTeacher(schoolA, "2");
 		const marked = await request(app).post("/api/proactive/absences").set(auth(a)).send({ date: FUTURE, reasonCode: "personal" });
-		const cover = await mkCover(schoolA, a, b, { absenceId: marked.body.data.absence.id });
+		const cover = await mkCover(schoolA, a, b, {
+			absenceId: marked.body.data.absence.id,
+			slotId: `${a._id}:${isoWeekday(FUTURE)}:3`,
+		});
 
 		const asOriginal = await request(app).get(`/api/proactive/covers/${cover._id}`).set(auth(a));
 		expect(asOriginal.status).toBe(200);

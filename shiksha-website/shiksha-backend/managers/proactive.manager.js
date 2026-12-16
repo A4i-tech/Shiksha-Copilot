@@ -240,7 +240,14 @@ exports.getCover = async (user, schoolId, id) => {
 		],
 	}).lean();
 	if (!cover) throw notFound("Cover not found.");
-	return coverView(cover, await coverNames([cover]));
+	const slot = (await repository.getSlotsForDate(schoolId, cover.date)).find((s) => s.id === cover.slotId);
+	if (!slot) throw notFound("Cover not found.");
+	return {
+		...coverView(cover, await coverNames([cover])),
+		startMinute: slot.startMinute,
+		endMinute: slot.endMinute,
+		originalTeacherId: String(cover.originalTeacherId),
+	};
 };
 
 exports.respondCover = async (user, schoolId, id, accept) => {
