@@ -2,6 +2,8 @@ const Schedule = require("../models/schedule.model");
 const mongoose = require("mongoose");
 const ObjectId = mongoose.Types.ObjectId;
 const User = require("../models/user.model");
+const checkOverlap = require("../helper/overlap");
+const { zonedToUtc, addDays } = require("../helper/school.time.helper");
 
 class ScheduleAggregation {
 	async getScheduleById(scheduleId) {
@@ -267,8 +269,13 @@ class ScheduleAggregation {
 			if (date) {
 				match = {
 					...match,
-					"scheduleDateTime.date": {
-						$eq: new Date(date),
+					scheduleDateTime: {
+						$elemMatch: {
+							date: {
+								$gte: zonedToUtc(date, "00:00"),
+								$lt: zonedToUtc(addDays(date, 1), "00:00"),
+							},
+						},
 					},
 				};
 			}
@@ -294,8 +301,14 @@ class ScheduleAggregation {
           },
         },
         {
+          $addFields: {
+            subjects: { $arrayElemAt: ["$subjects", 0] },
+          },
+        },
+        {
           $unwind: {
             path: "$subjects",
+            preserveNullAndEmptyArrays: true,
           },
         },
       ];
@@ -318,117 +331,65 @@ class ScheduleAggregation {
 		medium,
 		teacherId,
 		scheduleDateTime,
-		scheduleId
+		scheduleId,
+		section
 	) {
-
 		try {
 			schoolId = new ObjectId(schoolId);
 
-			let pipelineClass = [
-				{
-					$match: {
-						schoolId,
-						class: teacherClass,
-						board,
-						medium,
-						isDeleted: false,
-					},
-				},
-			];
+			const requested = scheduleDateTime.map((slot) => ({
+				date: new Date(slot.date).toISOString().slice(0, 10),
+				fromTime: slot.fromTime,
+				toTime: slot.toTime,
+			}));
+			const days = requested.map((slot) => new Date(slot.date));
+			const from = new Date(Math.min(...days));
+			const to = new Date(Math.max(...days));
+			to.setUTCDate(to.getUTCDate() + 1);
 
-			let pipelineTeacher = [
-				{
-					$match: {
-						schoolId,
-						teacherId,
-						board,
-						medium,
-						isDeleted: false,
-					},
-				}, 
-			];
+			const base = {
+				schoolId,
+				board,
+				medium,
+				isDeleted: false,
+				"scheduleDateTime.date": { $gte: from, $lt: to },
+			};
+			if (scheduleId) base._id = { $ne: new ObjectId(scheduleId) };
 
-			if (scheduleId) {
-				pipelineClass[0].$match._id = { $ne: new ObjectId(scheduleId) };
-				pipelineTeacher[0].$match._id= { $ne:new ObjectId(scheduleId) };
-			}
+			const teacherMatch = { ...base, teacherId };
+			const classMatch = { ...base, class: teacherClass };
+			if (section) classMatch.section = section;
 
-			let pipeline = [
-				{ $unwind: "$scheduleDateTime" },
-				{
-					$match: {
-					  $expr: {
-						$or: scheduleDateTime.map(schedule => ({
-						  $or: [
-							// Case where the schedule overlaps at the start
-							{
-							  $and: [
-								{ $lt: [{ $dateFromString: { dateString: { $concat: [schedule.date, "T", schedule.toTime, ":00Z"] } } }, { $dateFromString: { dateString: { $concat: [{ $dateToString: { format: "%Y-%m-%d", date: "$scheduleDateTime.date", timezone: "UTC" } }, "T", "$scheduleDateTime.fromTime", ":00Z"] } } }] },
-								{ $gte: [{ $dateFromString: { dateString: { $concat: [schedule.date, "T", schedule.fromTime, ":00Z"] } } }, { $dateFromString: { dateString: { $concat: [{ $dateToString: { format: "%Y-%m-%d", date: "$scheduleDateTime.date", timezone: "UTC" } }, "T", "$scheduleDateTime.fromTime", ":00Z"] } } }] }
-							  ]
-							},
-							// Case where the schedule overlaps at the end
-							{
-							  $and: [
-								{ $lt: [{ $dateFromString: { dateString: { $concat: [schedule.date, "T", schedule.toTime, ":00Z"] } } }, { $dateFromString: { dateString: { $concat: [{ $dateToString: { format: "%Y-%m-%d", date: "$scheduleDateTime.date", timezone: "UTC" } }, "T", "$scheduleDateTime.toTime", ":00Z"] } } }] },
-								{ $gte: [{ $dateFromString: { dateString: { $concat: [schedule.date, "T", schedule.fromTime, ":00Z"] } } }, { $dateFromString: { dateString: { $concat: [{ $dateToString: { format: "%Y-%m-%d", date: "$scheduleDateTime.date", timezone: "UTC" } }, "T", "$scheduleDateTime.fromTime", ":00Z"] } } }] }
-							  ]
-							},
-							// Case where the schedule is fully within another schedule
-							{
-							  $and: [
-								{ $gte: [{ $dateFromString: { dateString: { $concat: [schedule.date, "T", schedule.fromTime, ":00Z"] } } }, { $dateFromString: { dateString: { $concat: [{ $dateToString: { format: "%Y-%m-%d", date: "$scheduleDateTime.date", timezone: "UTC" } }, "T", "$scheduleDateTime.fromTime", ":00Z"] } } }] },
-								{ $lte: [{ $dateFromString: { dateString: { $concat: [schedule.date, "T", schedule.toTime, ":00Z"] } } }, { $dateFromString: { dateString: { $concat: [{ $dateToString: { format: "%Y-%m-%d", date: "$scheduleDateTime.date", timezone: "UTC" } }, "T", "$scheduleDateTime.toTime", ":00Z"] } } }] }
-							  ]
-							},
-							// Case where the schedule covers the entire period
-							{
-							  $and: [
-								{ $lte: [{ $dateFromString: { dateString: { $concat: [schedule.date, "T", schedule.fromTime, ":00Z"] } } }, { $dateFromString: { dateString: { $concat: [{ $dateToString: { format: "%Y-%m-%d", date: "$scheduleDateTime.date", timezone: "UTC" } }, "T", "$scheduleDateTime.fromTime", ":00Z"] } } }] },
-								{ $gte: [{ $dateFromString: { dateString: { $concat: [schedule.date, "T", schedule.toTime, ":00Z"] } } }, { $dateFromString: { dateString: { $concat: [{ $dateToString: { format: "%Y-%m-%d", date: "$scheduleDateTime.date", timezone: "UTC" } }, "T", "$scheduleDateTime.toTime", ":00Z"] } } }] }
-							  ]
-							},
-							// New condition: Overlapping where the new schedule is within the existing schedule
-							{
-							  $and: [
-								{ $lt: [{ $dateFromString: { dateString: { $concat: [schedule.date, "T", schedule.fromTime, ":00Z"] } } }, { $dateFromString: { dateString: { $concat: [{ $dateToString: { format: "%Y-%m-%d", date: "$scheduleDateTime.date", timezone: "UTC" } }, "T", "$scheduleDateTime.toTime", ":00Z"] } } }] },
-								{ $gt: [{ $dateFromString: { dateString: { $concat: [schedule.date, "T", schedule.toTime, ":00Z"] } } }, { $dateFromString: { dateString: { $concat: [{ $dateToString: { format: "%Y-%m-%d", date: "$scheduleDateTime.date", timezone: "UTC" } }, "T", "$scheduleDateTime.fromTime", ":00Z"] } } }] }
-							  ]
-							}
-						  ]
-						}))
-					  }
-					}
-				  }
-				
-			];
+			const hasConflict = (candidates) =>
+				candidates.some((schedule) =>
+					schedule.scheduleDateTime.some((slot) => {
+						const date = new Date(slot.date).toISOString().slice(0, 10);
+						const existing = { date, fromTime: slot.fromTime, toTime: slot.toTime };
+						return requested.some(
+							(req) => req.date === date && checkOverlap([req, existing])
+						);
+					})
+				);
 
-			let classSchedule = await Schedule.aggregate([...pipelineClass,...pipeline]);
-			let teacherSchedule = await Schedule.aggregate([...pipelineTeacher,...pipeline]);
-
-	
-			if (teacherSchedule.length > 0) {
+			if (hasConflict(await Schedule.find(teacherMatch))) {
 				return {
 					canSchedule: false,
-					message: "The teacher already has a class scheduled at this time."
-				};
-			} else if (classSchedule.length > 0) {
-				return {
-					canSchedule: false,
-					message: "A class is scheduled at this time."
-				};
-			} else {
-				return {
-					canSchedule: true,
-					message: "No conflicts found for scheduling.",
-
+					message: "The teacher already has a class scheduled at this time.",
 				};
 			}
+			if (hasConflict(await Schedule.find(classMatch))) {
+				return {
+					canSchedule: false,
+					message: "A class is scheduled at this time.",
+				};
+			}
+			return {
+				canSchedule: true,
+				message: "No conflicts found for scheduling.",
+			};
 		} catch (err) {
-			console.log(
-				"Error --> ScheduleAggregation --> getParallelSchedules",
-				err
-			);
+			console.log("Error --> ScheduleAggregation --> getParallelSchedules", err);
+			throw err;
 		}
 	}
 }

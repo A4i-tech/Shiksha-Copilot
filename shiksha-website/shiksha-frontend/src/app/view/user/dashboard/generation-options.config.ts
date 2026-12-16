@@ -4,11 +4,15 @@
  *
  * `image` values are the design-approved tile illustrations (120x80 SVG, from the #677 Figma).
  */
+import { journeyUrl } from 'src/environments/runtime-env';
+
 export interface GenerationOption {
   id: string;
   /** i18n key, also the English label */
   label: string;
   route: string;
+  /** Opens this URL in a new tab instead of routing; the tile hides when it is empty */
+  href?: string;
   /** User must hold every permission (parent route guard + child route guard) */
   permissions: string[];
   image: string;
@@ -57,5 +61,15 @@ export const GENERATION_OPTIONS: GenerationOption[] = [
     image: 'assets/images/home-tile-presentation.svg',
     primary: false,
     testId: 'generate-presentation-tile',
+  },
+  {
+    id: 'agentic-journey',
+    label: 'Agentic Journey',
+    route: '',
+    href: journeyUrl,
+    permissions: ['agentic.journey.use'],
+    image: 'assets/icons/chatbot.svg',
+    primary: false,
+    testId: 'agentic-journey-tile',
   },
 ];

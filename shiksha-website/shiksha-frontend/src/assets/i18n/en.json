@@ -942,6 +942,7 @@
   "Content Activity": "Content Activity",
   "Content History": "Content History",
   "Audit Log": "Audit Log",
+  "Agentic Journey": "Agentic Journey",
   "Role List": "Role List",
   "Add Role": "Add Role",
   "Role Name": "Role Name",
@@ -1563,5 +1564,9 @@
   "Resource plan": "Resource plan",
   "New chapter name": "New chapter name",
   "Only if the chapter is not in the list": "Only if the chapter is not in the list",
-  "Pick a chapter, or type a name to create it. Board, medium, class and subject are needed to create it.": "Pick a chapter, or type a name to create it. Board, medium, class and subject are needed to create it."
+  "Pick a chapter, or type a name to create it. Board, medium, class and subject are needed to create it.": "Pick a chapter, or type a name to create it. Board, medium, class and subject are needed to create it.",
+  "Try the new Agentic Journey": "Try the new Agentic Journey",
+  "A new way to plan, check and reteach your classes. You stay signed in.": "A new way to plan, check and reteach your classes. You stay signed in.",
+  "Not now": "Not now",
+  "Open": "Open"
 }
