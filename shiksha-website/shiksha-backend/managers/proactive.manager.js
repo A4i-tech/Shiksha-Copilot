@@ -244,6 +244,8 @@ exports.getCover = async (user, schoolId, id) => {
 	if (!slot) throw notFound("Cover not found.");
 	return {
 		...coverView(cover, await coverNames([cover])),
+		sectionId: slot.sectionId,
+		sectionLabel: `${slot.class}${slot.section}`,
 		startMinute: slot.startMinute,
 		endMinute: slot.endMinute,
 		originalTeacherId: String(cover.originalTeacherId),
