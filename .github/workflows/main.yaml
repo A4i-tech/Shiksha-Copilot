@@ -34,6 +34,7 @@ jobs:
   ci-workflow:
     uses: ./.github/workflows/ci-workflow.yaml
     with:
+      publish_staging: ${{ github.event_name == 'push' && github.ref_name == 'a4i/staging' }}
       publish_latest: ${{ github.event_name == 'push' && github.ref_name == 'a4i/main' }}
 
   shiksha-coverage-summary:

@@ -3,6 +3,10 @@ name: CI Workflow Service
 on:
   workflow_call:
     inputs:
+      publish_staging:
+        description: "Whether to set 'staging' tag on published image"
+        required: true
+        type: boolean
       publish_latest:
         description: "Whether to set 'latest' tag on published image"
         required: true
@@ -47,6 +51,7 @@ jobs:
           tags: |
             type=sha
             type=ref,event=branch
+            type=raw,value=staging,enable=${{ inputs.publish_staging }}
             type=raw,value=latest,enable=${{ inputs.publish_latest }}
 
       - name: Set image name and tag output
@@ -69,7 +74,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: build-test
-    if: github.ref == 'refs/heads/a4i/main'
+    if: github.ref == 'refs/heads/a4i/main' || github.ref == 'refs/heads/a4i/staging'
     permissions:
       contents: read
       packages: write
