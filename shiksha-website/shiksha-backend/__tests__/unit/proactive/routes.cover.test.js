@@ -6,6 +6,7 @@ const request = require("supertest");
 const mongoose = require("mongoose");
 const { setupTestDB, closeTestDB } = require("../../setup/db.setup");
 const { addDays, localParts } = require("../../../helper/school.time.helper");
+const { sectionId } = require("../../../helper/section.helper");
 
 const isoWeekday = (date) => ((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7) + 1;
 const FUTURE = addDays(localParts(new Date()).date, 3);
@@ -101,6 +102,8 @@ describe("proactive cover read route", () => {
 			startMinute: 540,
 			endMinute: 585,
 			originalTeacherId: String(original._id),
+			sectionId: sectionId(String(schoolA), cls.board, cls.medium, 8, "A"),
+			sectionLabel: "8A",
 		});
 	});
 

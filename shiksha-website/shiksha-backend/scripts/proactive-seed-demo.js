@@ -36,7 +36,7 @@ const CAST = [
     name: 'Lakshmi', phone: '9000000899',
     classes: [item(7, 'A', 'science', 'Science'), item(8, 'A', 'physics', 'Physics'),
       item(8, 'B', 'physics', 'Physics'), item(8, 'B', 'science', 'Science')],
-    timetable: [slot(WED, 2, 8, 'B', 'Physics'), slot(WED, 4, 8, 'A', 'Physics'),
+    timetable: [slot(WED, 2, 8, 'B', 'Science'), slot(WED, 4, 8, 'A', 'Physics'),
       slot(THU, 3, 8, 'B', 'Science'), slot(THU, 5, 7, 'A', 'Science')],
   },
   {
