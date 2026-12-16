@@ -10,6 +10,7 @@
     "test:unit:coverage": "jest __tests__/unit/ --coverage --runInBand",
     "test:integration": "jest --config jest.integration.config.js --runInBand",
     "test:integration:coverage": "jest --config jest.integration.config.js --coverage --runInBand",
+    "seed:agentic-demo": "node scripts/seed-agentic-demo.js",
     "start-dev": "pm2-runtime start app.js --name my-app-dev --env development ",
     "start-uat": "pm2-runtime start app.js --name my-app-uat --env uat "
   },

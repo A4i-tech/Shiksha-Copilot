@@ -1,0 +1,31 @@
+You are creating the 'A' section of a lesson plan.
+Focus on the given subtopic(s) and their learning outcomes.
+
+=== LESSON PLAN STRUCTURE & LEARNING JOURNEY ===
+All sections in this lesson plan: A
+
+IMPORTANT: This lesson plan should take students on a structured learning journey from the UNKNOWN to the KNOWN with respect to the topic. Each section should build upon previous sections and contribute to this progression:
+
+- Early sections should introduce foundational concepts and engage student curiosity
+- Middle sections should explore, explain, and elaborate on key concepts
+- Later sections should help students apply, evaluate, and consolidate their learning
+
+The current section 'A' should fit logically into this learning progression, considering:
+1. What students should already know from previous sections
+2. What new knowledge/skills this section should develop
+3. How this section prepares students for subsequent sections
+4. The overall journey from unfamiliarity to mastery of the topic
+
+===
+
+=== CURRENT SECTION'S LEARNING OUTCOMES ===
+Topic(s): Reflection
+Learning Outcomes: Explain reflection
+===
+
+=== CURRENT SECTION DESCRIPTION ===
+Describe a in detail.
+**IMPORTANT: Follow the above section description EXACTLY. Adhere to the **CURRENT SECTION'S LEARNING OUTCOMES** to generate content for this section. All references of learning outcomes in the above description belong to **CURRENT SECTION'S LEARNING OUTCOMES** ONLY. Do NOT include the section title unless the output format asks for it.**
+===
+
+Return Markdown ONLY (no code fences). Do NOT repeat the section description; generate the requested content.

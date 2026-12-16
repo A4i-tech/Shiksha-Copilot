@@ -26,6 +26,12 @@ const contractUser = (u) => ({
   phone: u.identity?.phone ?? "",
   profile: u.profiles ?? {},
 });
+// T1: a teacher with no school cannot use journey (no school-scoped grant means no school id)
+const NO_SCHOOL = {
+  success: false,
+  message: "Your account is not linked to a school. Ask your school admin to add you to a school, then sign in again.",
+};
+const hasSchool = (gs) => gs.some((g) => g.scopeType === "SCHOOL" && g.dep);
 const grants = (permissions) =>
   (permissions ?? []).map((g) => ({ permission: g.permission, scopeType: g.scopeType, dep: g.dep == null ? null : String(g.dep) }));
 
@@ -51,10 +57,9 @@ router.post(
     const result = await authManager.validateOtp({ body: { phone: identifier, otp: secret, captchaToken: req.body?.captchaToken } });
     if (result.success) {
       const { token, user, permissions } = result.data;
-      return res.status(200).json({
-        success: true,
-        data: { token, user: contractUser(user), permissions: grants(permissions) },
-      });
+      const gs = grants(permissions);
+      if (!hasSchool(gs)) return res.status(403).json(NO_SCHOOL);
+      return res.status(200).json({ success: true, data: { token, user: contractUser(user), permissions: gs } });
     }
     // the same mapping as /auth/validate-otp: a timed lock is 429 with Retry-After; the hard lock (an administrator
     // has to unlock) is 423 with no Retry-After, so a client does not wait for something that will not clear itself
@@ -74,10 +79,9 @@ router.get(
   isAuthenticated,
   asyncMiddleware(async (req, res) => {
     // isAuthenticated has already loaded the user and their grants: no second lookup, no school or profile-image work
-    return res.status(200).json({
-      success: true,
-      data: { user: contractUser(req.user.toObject()), permissions: grants(req.permissions) },
-    });
+    const gs = grants(req.permissions);
+    if (!hasSchool(gs)) return res.status(403).json(NO_SCHOOL);
+    return res.status(200).json({ success: true, data: { user: contractUser(req.user.toObject()), permissions: gs } });
   })
 );
 

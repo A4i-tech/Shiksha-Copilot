@@ -33,3 +33,21 @@ const identitySpanProcessor = { ...lifecycle, onStart: span => applyIdentity(spa
 const identityLogRecordProcessor = { ...lifecycle, onEmit: logRecord => applyIdentity(logRecord) };
 
 module.exports = { requestContext, setTelemetryUser, currentTelemetryUserId, identitySpanProcessor, identityLogRecordProcessor };
+
+// A share link's token is its capability. It must not sit in request telemetry: /api/public/s/<token>[/x] is
+// recorded as /api/public/s/<redacted>. Ingress and gateway logs are outside this process (see the PR notes).
+const SHARE_PATH = /(\/api\/public\/s\/)[^/?#\s"']+/g;
+const redactShareUrl = (value) => (typeof value === "string" ? value.replace(SHARE_PATH, "$1<redacted>") : value);
+const URL_ATTRIBUTES = ["url.full", "url.path", "http.url", "http.target", "http.route", "url.query"];
+const redactSpan = (span) => {
+	for (const key of URL_ATTRIBUTES) {
+		const value = span.attributes?.[key];
+		if (typeof value === "string" && value.includes("/api/public/s/")) {
+			if (typeof span.setAttribute === "function" && !span.ended) span.setAttribute(key, redactShareUrl(value));
+			else span.attributes[key] = redactShareUrl(value);
+		}
+	}
+};
+const shareTokenRedactionProcessor = { ...lifecycle, onStart: redactSpan, onEnd: redactSpan };
+module.exports.redactShareUrl = redactShareUrl;
+module.exports.shareTokenRedactionProcessor = shareTokenRedactionProcessor;

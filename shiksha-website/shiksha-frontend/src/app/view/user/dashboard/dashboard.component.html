@@ -17,14 +17,7 @@
       data-testid="generation-options-grid"
       [attr.aria-label]="'Generation options' | translate"
     >
-      <a
-        *ngFor="let option of generationOptions"
-        [routerLink]="option.route"
-        class="generation-tile"
-        [class.col-span-2]="option.fullWidth"
-        [class.generation-tile--row]="!option.primary"
-        [attr.data-testid]="option.testId"
-      >
+      <ng-template #tile let-option>
         <img class="generation-tile__image" [src]="option.image" alt="" aria-hidden="true" />
         <span class="generation-tile__label">{{ option.label | translate }}</span>
         <img
@@ -34,7 +27,28 @@
           alt=""
           aria-hidden="true"
         />
+      </ng-template>
+      <ng-container *ngFor="let option of generationOptions">
+      <a
+        *ngIf="option.href"
+        [href]="option.href"
+        (click)="$event.preventDefault(); agentic.go()"
+        class="generation-tile col-span-2 generation-tile--row"
+        [attr.data-testid]="option.testId"
+      >
+        <ng-container *ngTemplateOutlet="tile; context: { $implicit: option }"></ng-container>
       </a>
+      <a
+        *ngIf="!option.href"
+        [routerLink]="option.route"
+        class="generation-tile"
+        [class.col-span-2]="option.fullWidth"
+        [class.generation-tile--row]="!option.primary"
+        [attr.data-testid]="option.testId"
+      >
+        <ng-container *ngTemplateOutlet="tile; context: { $implicit: option }"></ng-container>
+      </a>
+      </ng-container>
     </nav>
 
     <div class="mt-10" role="region" [attr.aria-label]="'Recently Generated/Modified Plans' | translate">

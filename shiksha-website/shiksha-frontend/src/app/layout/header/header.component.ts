@@ -2,6 +2,7 @@ import { Component, HostListener, OnDestroy, OnInit, effect } from '@angular/cor
 import { Router } from '@angular/router';
 import { SidebarService } from '../sidebar/sidebar.service';
 import { UtilityService } from 'src/app/core/services/utility.service';
+import { AgenticJourneyPromptService } from 'src/app/core/services/agentic-journey-prompt.service';
 import { environment } from 'src/environments/environment';
 
 @Component({
@@ -25,7 +26,8 @@ export class HeaderComponent implements OnInit, OnDestroy {
   constructor(
     public sidebarService: SidebarService,
     public utilityService: UtilityService,
-    public router: Router
+    public router: Router,
+    public agentic: AgenticJourneyPromptService
   ) {
 
     effect(()=>{

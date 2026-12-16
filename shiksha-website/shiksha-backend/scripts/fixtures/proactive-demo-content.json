@@ -1,0 +1,27 @@
+{
+  "_note": "Demo content for journey-ai. The Shiksha seed does not insert this. No Shiksha model exists for plan parts, activities or class records yet. Fields not given by the T6-24 ticket are left out. Do not invent them.",
+  "chapters": [
+    {
+      "section": { "class": 8, "section": "B" },
+      "subject": "Physics",
+      "chapterTitle": "Force and Pressure",
+      "parts": [
+        { "name": "Warm-up", "minutes": 5 },
+        { "name": "Explain", "minutes": 15 },
+        { "name": "Activity", "minutes": 15 },
+        { "name": "Check", "minutes": 5 },
+        { "name": "Wrap-up", "minutes": 5 }
+      ],
+      "activities": [
+        { "title": "Push the ball", "mode": "alone", "minutes": 10 },
+        { "title": "Sort the picture cards", "mode": "pairs", "minutes": 12 },
+        { "title": "Sand and blocks", "mode": "groups", "minutes": 15 },
+        { "title": "Bag straps", "mode": "pairs", "minutes": 10 },
+        { "title": "Pressure demo clip", "mode": "groups", "minutes": 8, "needsPower": true, "needsProjector": true }
+      ],
+      "questions": [
+        "Why does a sharp knife cut better than a blunt one?"
+      ]
+    }
+  ]
+}

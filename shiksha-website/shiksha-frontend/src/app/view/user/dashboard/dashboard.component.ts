@@ -23,6 +23,7 @@ import { ChartOptions } from 'chart.js';
 import { TranslateService } from '@ngx-translate/core';
 import { DropDownConfig } from 'src/app/shared/interfaces/dropdown.interface';
 import { GENERATION_OPTIONS, VisibleGenerationOption } from './generation-options.config';
+import { AgenticJourneyPromptService } from 'src/app/core/services/agentic-journey-prompt.service';
 
 interface PlanStyle {
   btnColor: string;
@@ -162,6 +163,7 @@ export class DashboardComponent implements OnInit, AfterViewInit {
    * @param translateService TranslateService
    */
   constructor(
+    public agentic: AgenticJourneyPromptService,
     private dashboardService: DashboardService,
     private contentGenService: ContentGenerationService,
     private router: Router,
@@ -193,7 +195,7 @@ export class DashboardComponent implements OnInit, AfterViewInit {
    */
   getVisibleGenerationOptions(): VisibleGenerationOption[] {
     const allowed = GENERATION_OPTIONS.filter((option) =>
-      option.permissions.every((permission) => !!this.utiltyService.getPermission(permission)),
+      option.href !== '' && option.permissions.every((permission) => !!this.utiltyService.getPermission(permission)),
     );
     const primaryCount = allowed.filter((option) => option.primary).length;
     return allowed.map((option) => ({
@@ -377,7 +379,7 @@ export class DashboardComponent implements OnInit, AfterViewInit {
       title: `<span>${this.translateService.instant('Class')} : ${
         eventVal.class
       } | ${this.translateService.instant('Subject')} : ${
-        this.utiltyService.getSubjectDisplayName(eventVal.subjects, eventVal.board)
+        this.utiltyService.getSubjectDisplayName(eventVal.subjects, eventVal.board) || eventVal.subject
       }</span> <p class="cal-event-line2 overflow-hidden whitespace-nowrap text-ellipsis">${this.translateService.instant(
         'Lesson Name'
       )} : ${eventVal.topic}</p>`,
