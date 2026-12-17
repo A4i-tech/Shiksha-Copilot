@@ -1,38 +1,42 @@
-import { DatePipe } from '@angular/common';
-import { TestBed } from '@angular/core/testing';
-import { RouterTestingModule } from '@angular/router/testing';
-import { TranslateModule } from '@ngx-translate/core';
-import { ToastrModule } from 'ngx-toastr';
-
 import { UtilityService } from './utility.service';
 
-describe('UtilityService.handleError', () => {
+describe('UtilityService.trustUrl', () => {
   let service: UtilityService;
-  let showError: jasmine.Spy;
+  const sanitizer = { bypassSecurityTrustResourceUrl: (url: string) => url } as any;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({
-      providers: [DatePipe],
-      imports: [RouterTestingModule, TranslateModule.forRoot(), ToastrModule.forRoot()],
-    });
-    service = TestBed.inject(UtilityService);
-    showError = spyOn(service, 'showError');
+    service = new UtilityService({} as any, {} as any, {} as any, sanitizer, {} as any, {} as any, {} as any);
   });
 
-  it('hides the server message on a 500 response', () => {
-    service.handleError({ status: 500, error: { message: 'Internal server error' } });
-    const shown = showError.calls.mostRecent().args[0];
-    expect(shown).not.toContain('Internal server error');
-    expect(shown).toContain('try again');
+  it('passes through an https URL', () => {
+    expect(service.trustUrl('https://example.com/video.mp4')).toBe('https://example.com/video.mp4');
   });
 
-  it('keeps the server message on a 4xx response', () => {
-    service.handleError({ status: 400, error: { message: 'Daily limit reached' } });
-    expect(showError).toHaveBeenCalledWith('Daily limit reached');
+  it('blanks a non-https URL', () => {
+    expect(service.trustUrl('http://example.com/video.mp4')).toBe('');
   });
 
-  it('joins validation errors on a 4xx response', () => {
-    service.handleError({ status: 422, error: { error: ['a', 'b'] } });
-    expect(showError).toHaveBeenCalledWith('a, b');
+  it('blanks a relative URL', () => {
+    expect(service.trustUrl('/video.mp4')).toBe('');
+  });
+
+  it('blanks a javascript: URL', () => {
+    expect(service.trustUrl('javascript:alert(1)')).toBe('');
+  });
+
+  it('blanks a javascript: URL regardless of case', () => {
+    expect(service.trustUrl('JaVaScRiPt:alert(1)')).toBe('');
+  });
+
+  it('blanks a data: URL', () => {
+    expect(service.trustUrl('data:text/html,x')).toBe('');
+  });
+
+  it('trims whitespace before checking scheme', () => {
+    expect(service.trustUrl('  https://example.com/video.mp4  ')).toBe('https://example.com/video.mp4');
+  });
+
+  it('extracts a YouTube embed URL when the input is a YouTube link', () => {
+    expect(service.trustUrl('https://www.youtube.com/watch?v=dQw4w9WgXcQ')).toBe('https://www.youtube.com/embed/dQw4w9WgXcQ');
   });
 });

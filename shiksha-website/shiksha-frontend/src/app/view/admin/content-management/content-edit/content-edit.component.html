@@ -7,12 +7,12 @@
       (click)="cancel()"
     />
     <h1 class="ml-3 text-2xl md:text-[32px] md:leading-[48px] font-bold text-content">
-      {{ isCreate ? 'Add ' : (isReadonly ? 'View ' : 'Edit ') }}{{ config.singular.toLowerCase() }}
+      {{ (isCreate ? 'Add {{singular}}' : (isReadonly ? 'View {{singular}}' : 'Edit {{singular}}')) | translate: { singular: config.singular.toLowerCase() } }}
     </h1>
   </div>
 
   <div class="content-edit-container px-4 py-6 md:p-8 bg-white mt-6 rounded border-content-30">
-    <p *ngIf="isLoading" class="text-content-60">Loading record...</p>
+    <p *ngIf="isLoading" class="text-content-60">{{ 'Loading record...' | translate }}</p>
 
     <form class="content-edit-form mt-3" *ngIf="!isLoading && record" (ngSubmit)="save()" novalidate>
       <p *ngIf="curatorMode && chapter" class="mb-6 text-sm text-content" data-testid="chapter-details">
@@ -24,7 +24,7 @@
       </p>
 
       <p class="text-sm text-content-60 mb-4" *ngIf="!isCreate && !curatorMode">
-        Record id: {{ recordId }}
+        {{ 'Record id' | translate }}: {{ recordId }}
       </p>
 
       <p class="text-sm text-warn mb-4" *ngIf="curatorMode && isReadonly">
@@ -70,12 +70,12 @@
       </section>
 
       <p class="text-sm text-content-60 mb-4" *ngIf="isCreate && !curatorMode">
-        The new chapter passes the same check that the file upload runs. A chapter
-        that repeats a name or an order number of the same subject, board, medium
-        and class is refused.
+        {{ 'The new chapter passes the same check that the file upload runs. A chapter that repeats a name or an order number of the same subject, board, medium and class is refused.' | translate }}
       </p>
 
-      <fieldset [disabled]="isReadonly" class="contents border-0 p-0 m-0">
+      <p *ngIf="templateError" class="text-sm text-error mb-4" role="alert" data-testid="template-error">{{ templateError }}</p>
+
+      <fieldset *ngIf="!templateError" [disabled]="isReadonly" class="contents border-0 p-0 m-0">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div
           *ngFor="let field of visibleFields"
@@ -84,7 +84,7 @@
           }"
         >
           <label class="form-control-label" [attr.for]="'field-' + field.field" *ngIf="!isDropdownField(field)">
-            {{ field.label }}
+            {{ field.label | translate }}
             <span *ngIf="field.requiredOnCreate && isCreate" class="text-[16px] text-error">*</span>
           </label>
 
@@ -95,7 +95,7 @@
               class="form-control"
               [id]="'field-' + field.field"
               [name]="field.field"
-              [placeholder]="field.placeholder || ''"
+              [placeholder]="(field.placeholder || '') | translate"
               [ngModel]="formValues[field.field]"
               (ngModelChange)="onFieldChange(field, $event)"
             />
@@ -106,7 +106,7 @@
               class="form-control"
               [id]="'field-' + field.field"
               [name]="field.field"
-              [placeholder]="field.placeholder || ''"
+              [placeholder]="(field.placeholder || '') | translate"
               [ngModel]="formValues[field.field]"
               (ngModelChange)="onFieldChange(field, $event)"
             />
@@ -127,7 +127,7 @@
               class="form-control"
               [id]="'field-' + field.field"
               [name]="field.field"
-              [placeholder]="field.placeholder || ''"
+              [placeholder]="(field.placeholder || '') | translate"
               [ngModel]="formValues[field.field]"
               (ngModelChange)="onFieldChange(field, $event)"
             ></textarea>
@@ -138,7 +138,7 @@
               class="form-control"
               [id]="'field-' + field.field"
               [name]="field.field"
-              [placeholder]="field.placeholder || ''"
+              [placeholder]="(field.placeholder || '') | translate"
               [ngModel]="formValues[field.field]"
               (ngModelChange)="onFieldChange(field, $event)"
             ></textarea>
@@ -147,7 +147,7 @@
               <textarea
                 rows="4"
                 class="form-control"
-                placeholder="Type the text here, or paste an image"
+                [placeholder]="'Type the text here, or paste an image' | translate"
                 [id]="'field-' + field.field"
                 [name]="field.field"
                 [ngModel]="formValues[field.field]?.text"
@@ -167,7 +167,7 @@
                   class="btn-outline-primary h-8 text-xs"
                   (click)="onQuestionImageRemoved(field)"
                 >
-                  Remove image
+                  {{ 'Remove image' | translate }}
                 </button>
               </div>
 
@@ -207,12 +207,25 @@
               (ngModelChange)="onFieldChange(field, $event)"
             ></app-dropdown>
 
-            <div *ngSwitchCase="'sections'" class="space-y-6">
-              <div *ngFor="let section of formValues[field.field]" [attr.data-testid]="'section-' + section.id">
-                <h3 class="text-base font-semibold text-content mb-2">{{ section.title }}</h3>
-                <app-section-editor [section]="section"></app-section-editor>
+            <ng-container *ngSwitchCase="'sections'">
+            <div class="flex flex-col md:flex-row gap-6">
+              <nav class="md:w-56 shrink-0 md:sticky md:top-4 self-start" data-testid="section-sidebar" [attr.aria-label]="'Sections' | translate">
+                <ul class="space-y-1">
+                  <li *ngFor="let section of formValues[field.field]">
+                    <button type="button" class="w-full text-left px-3 py-2 rounded text-sm text-content hover:bg-primary-60" (click)="scrollToSection(section.id)">
+                      {{ section.title | translate }}
+                    </button>
+                  </li>
+                </ul>
+              </nav>
+              <div class="flex-1 min-w-0 space-y-6">
+                <div *ngFor="let section of formValues[field.field]" [attr.id]="'section-' + section.id" [attr.data-testid]="'section-' + section.id">
+                  <h3 class="text-base font-semibold text-content mb-2">{{ section.title | translate }}</h3>
+                  <app-section-editor [section]="section"></app-section-editor>
+                </div>
               </div>
             </div>
+            </ng-container>
 
             <div *ngSwitchCase="'videos'" class="space-y-2">
               <div *ngFor="let video of formValues[field.field]; let i = index" class="flex flex-col sm:flex-row gap-2">
@@ -235,7 +248,7 @@
                 <input
                   type="text"
                   class="form-control flex-1"
-                  [placeholder]="'Enter option ' + option.label"
+                  [placeholder]="'Enter option {{option}}' | translate: { option: option.label }"
                   [ngModel]="option.text"
                   [name]="field.field + '-' + i"
                   (ngModelChange)="onMcqOptionTextChange(field, i, $event)"
@@ -247,7 +260,7 @@
                     [checked]="isMcqOptionCorrect(field, i)"
                     (change)="onMcqOptionCorrectChange(field, i)"
                   />
-                  Correct
+                  {{ 'Correct' | translate }}
                 </label>
               </div>
             </div>
@@ -256,14 +269,14 @@
               <input
                 type="number"
                 class="form-control w-32"
-                placeholder="Chapter no."
+                [placeholder]="'Chapter no.' | translate"
                 [ngModel]="formValues[field.field]?.chapterNumber"
                 (ngModelChange)="onChapterReferenceChange(field, 'chapterNumber', $event)"
               />
               <input
                 type="text"
                 class="form-control flex-1"
-                placeholder="Chapter title"
+                [placeholder]="'Chapter title' | translate"
                 [ngModel]="formValues[field.field]?.title"
                 (ngModelChange)="onChapterReferenceChange(field, 'title', $event)"
               />
@@ -284,7 +297,7 @@
           </ng-container>
 
           <small class="text-content-60 text-xs mt-1 block" *ngIf="field.hint">{{
-            field.hint
+            field.hint | translate
           }}</small>
 
           <small
@@ -305,9 +318,10 @@
           class="btn-outline-primary h-9 w-full sm:w-[74px]"
           (click)="cancel()"
         >
-          Cancel
+          {{ 'Cancel' | translate }}
         </button>
 
+        <ng-container *ngIf="!templateError">
         <ng-container *ngIf="isCreate && !curatorMode; else editAction">
           <button
             type="button"
@@ -315,7 +329,7 @@
             [disabled]="isSaving || templatePending"
             (click)="save('draft')"
           >
-            Save as draft
+            {{ 'Save as draft' | translate }}
           </button>
 
         </ng-container>
@@ -328,7 +342,7 @@
             [disabled]="isSaving || templatePending"
           >
             <div class="flex items-center justify-center gap-2">
-              <span>{{ isSaving ? 'Saving...' : (curatorMode ? ('Save as draft' | translate) : 'Save changes') }}</span>
+              <span>{{ (isSaving ? 'Saving...' : (curatorMode ? 'Save as draft' : 'Save changes')) | translate }}</span>
               <img src="assets/icons/check.svg" alt="" />
             </div>
           </button>
@@ -344,6 +358,7 @@
             {{ 'Send for review' | translate }}
           </button>
         </ng-template>
+        </ng-container>
       </div>
     </form>
   </div>

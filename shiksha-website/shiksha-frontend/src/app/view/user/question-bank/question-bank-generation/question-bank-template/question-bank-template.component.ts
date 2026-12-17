@@ -202,13 +202,21 @@ export class QuestionBankTemplateComponent implements OnInit, OnChanges, AfterVi
     );
   }
 
+  countedFlags(list: any[] = this.selectedQuestions): boolean[] {
+    const countByRow = new Map<any, number>();
+    return list.map(q => {
+      const row = this.matchingRow(q);
+      if (!row || Number(row.answerCount) >= Number(row.numberOfQuestions)) return true;
+      const count = (countByRow.get(row) || 0) + 1;
+      countByRow.set(row, count);
+      return count <= Number(row.answerCount);
+    });
+  }
+
   /** Marks q would actually add: 0 if its group already has its required (answerCount) picks. */
   private marginalMarks(q: any): number {
-    const row = this.matchingRow(q);
-    if (!row) return Number(q.marks);
-    const cap = Number(row.answerCount);
-    const countInGroup = this.selectedQuestions.filter(sq => this.matchingRow(sq) === row).length;
-    return countInGroup < cap ? Number(q.marks) : 0;
+    const flags = this.countedFlags([...this.selectedQuestions, q]);
+    return flags[flags.length - 1] ? Number(q.marks) : 0;
   }
 
   wouldExceedTotal(q: any): boolean {
@@ -230,17 +238,12 @@ export class QuestionBankTemplateComponent implements OnInit, OnChanges, AfterVi
 
   // --- TOTALS ---
   get currentTotalMarks(): number {
-    const countByRow = new Map<any, number>();
-    let total = 0;
-    for (const q of this.selectedQuestions) {
-      const row = this.matchingRow(q);
-      if (!row) { total += Number(q.marks); continue; }
-      const count = (countByRow.get(row) || 0) + 1;
-      countByRow.set(row, count);
-      const cap = Number(row.answerCount);
-      if (count <= cap) total += Number(q.marks);
-    }
-    return total;
+    const counted = this.countedFlags();
+    return this.selectedQuestions.reduce((total, q, i) => total + (counted[i] ? Number(q.marks) : 0), 0);
+  }
+
+  get alternateCount(): number {
+    return this.countedFlags().filter(counted => !counted).length;
   }
 
   get isTotalMet(): boolean {

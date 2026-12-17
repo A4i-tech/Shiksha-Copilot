@@ -36,7 +36,7 @@ describe('LessonPlanDocumentsComponent', () => {
     spyOn(component, 'checkListDownloader');
     component.isLesson = true;
     component.downloader('planChecklistPdf', [], {}, 'file');
-    expect(track).toHaveBeenCalledWith('artifact-downloaded', { type: 'lesson-plan', format: 'pdf', kind: 'checklist' });
+    expect(track).toHaveBeenCalledWith('lesson-plan-downloaded', { format: 'pdf', kind: 'checklist' });
   });
 
   it('downloader should not track an unknown download type', () => {

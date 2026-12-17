@@ -184,6 +184,11 @@
         {{ 'Choose questions from Available to add them here.' | translate }}
       </div>
 
+      <p *ngIf="alternateCount > 0" class="text-xs text-amber-900 bg-amber-50 border border-amber-200 rounded px-3 py-2">
+        {{ '{{count}} selected questions are alternates and add 0 marks. Students can choose which to answer.' | translate:{ count: alternateCount } }}
+      </p>
+
+      <ng-container *ngIf="countedFlags() as flags">
       <div *ngFor="let q of selectedQuestions; let i = index" class="bg-white p-3 rounded border relative">
         <button (click)="removeQuestion(i)"
           class="absolute top-2 right-2 text-gray-300 hover:text-red-500 font-bold text-xl leading-none">&times;</button>
@@ -191,7 +196,9 @@
           <p class="text-sm text-gray-800 flex-1 sm:mr-2">{{ questionText(q) }}</p>
           <app-question-tags [question]="q"></app-question-tags>
         </div>
+        <p *ngIf="!flags[i]" class="text-xs font-semibold text-amber-900">{{ 'Alternate: 0 marks' | translate }}</p>
       </div>
+      </ng-container>
     </div>
   </div>
 

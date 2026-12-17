@@ -120,7 +120,7 @@ export class LessonPlanDocumentsComponent implements OnChanges, OnDestroy {
       default:
         return;
     }
-    this.umamiService.track('artifact-downloaded', { type: this.isLesson ? 'lesson-plan' : 'resource-plan', ...DOWNLOAD_TRACKING[downloadType] });
+    this.umamiService.track(this.isLesson ? 'lesson-plan-downloaded' : 'lesson-resource-downloaded', DOWNLOAD_TRACKING[downloadType]);
   }
 
   loadLessonPlanPresentation(showLoading = true) {
@@ -151,7 +151,7 @@ export class LessonPlanDocumentsComponent implements OnChanges, OnDestroy {
       next: (res) => {
         this.lessonPlanPresentation = res?.data || res;
         this.isGeneratingLessonPlanPresentation = false;
-        this.umamiService.track('artifact-created', { type: 'presentation' });
+        this.umamiService.track('ppt-created');
         this.syncLessonPlanPresentationStream();
       },
       error: (err) => {
@@ -170,7 +170,7 @@ export class LessonPlanDocumentsComponent implements OnChanges, OnDestroy {
     this.contentGenerationService.downloadPresentationFile(presentationId, "pptx").subscribe({
       next: (blob) => {
         saveAs(blob, `lesson-plan-${this.planId}.pptx`);
-        this.umamiService.track('artifact-downloaded', { type: 'presentation', format: 'pptx', kind: 'deck' });
+        this.umamiService.track('ppt-downloaded', { format: 'pptx', kind: 'deck' });
       },
       error: (err) => {
         this.utilityService.handleError(err);

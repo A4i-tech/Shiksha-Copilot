@@ -1,5 +1,6 @@
 const express = require("express");
 const router = express.Router();
+const verifyWebhookSignature = require("../middlewares/webhook.signature.js");
 const asyncMiddleware = require("../middlewares/asyncMiddleware.js");
 const TeacherLessonPlanController = require("../controllers/teacher.lesson.plan.controller.js");
 const { isAuthenticated, requirePermission } = require("../middlewares/auth.js");
@@ -7,7 +8,9 @@ const {
 	validateTeacherLessonPlan,
 	validateWebhook,
 	validateRegenerate,
+	retrySchema,
 } = require("../validations/teacher.lesson.plan.validation.js");
+const validateRequest = require("../validations/common.validation.js");
 
 const teacherLessonPlanController = new TeacherLessonPlanController();
 
@@ -69,6 +72,7 @@ router.post(
 	"/teacher-lesson-plan/retry",
 	isAuthenticated,
 	requirePermission("lesson-plan.generate"),
+	validateRequest(retrySchema),
 	asyncMiddleware(
 		teacherLessonPlanController.retryLessonPlan.bind(
 			teacherLessonPlanController
@@ -100,6 +104,7 @@ router.post(
 
 router.post(
     "/teacher-lesson-plan/webhook",
+    verifyWebhookSignature,
     validateWebhook,
     asyncMiddleware(
         teacherLessonPlanController.handleWebhook.bind(

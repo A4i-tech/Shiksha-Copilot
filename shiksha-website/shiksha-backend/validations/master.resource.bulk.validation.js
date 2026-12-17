@@ -1,6 +1,6 @@
 // required fields here mirror the MasterResource model's required fields; everything else stays optional to match
 const Joi = require("joi");
-const { objectId } = require("./bulk.validation.helpers");
+const { objectId, chapterRefRow } = require("./bulk.validation.helpers");
 
 const MAX_ROWS = 500;
 
@@ -20,7 +20,7 @@ const uploadRowSchema = Joi.object({
 	additionalResources: Joi.array().items(Joi.object()),
 });
 
-const rowsSchema = Joi.array().items(Joi.object()).min(1).max(MAX_ROWS);
+const rowsSchema = Joi.array().items(chapterRefRow).min(1).max(MAX_ROWS);
 
 const bulkUploadSchema = Joi.object({
 	rows: rowsSchema,

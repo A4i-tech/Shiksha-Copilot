@@ -442,7 +442,7 @@ export class PresentationGenerationComponent implements OnInit, OnDestroy {
           this.isCreatingJob = false;
           this.currentJob = job;
           this.currentStep = 2;
-          this.umamiService.track('artifact-created', { type: 'presentation' });
+          this.umamiService.track('ppt-created');
           this.router.navigate([`/content-generation/presentation/${job.id}`]);
         },
         error: (error) => {
@@ -469,7 +469,7 @@ export class PresentationGenerationComponent implements OnInit, OnDestroy {
         next: (blob) => {
           this.isDownloading = false;
           saveAs(blob, this.getDownloadFileName(job));
-          this.umamiService.track('artifact-downloaded', { type: 'presentation', format: 'pptx', kind: 'deck' });
+          this.umamiService.track('ppt-downloaded', { format: 'pptx', kind: 'deck' });
         },
         error: (error) => {
           this.isDownloading = false;

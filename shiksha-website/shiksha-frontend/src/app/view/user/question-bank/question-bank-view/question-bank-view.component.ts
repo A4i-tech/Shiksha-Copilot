@@ -191,7 +191,7 @@ export class QuestionBankViewComponent implements OnInit {
 
   download(type: any) {
     const saved = type === 'qp' ? this.downloadQp() : type === 'ak' ? this.downloadAnswerKey() : this.downloadBluePrint();
-    saved.then(() => this.umamiService.track('artifact-downloaded', { type: 'question-paper', format: 'docx', kind: { qp: 'paper', ak: 'answer-key' }[type as string] ?? 'blueprint' }));
+    saved.then(() => this.umamiService.track('question-paper-downloaded', { format: 'docx', kind: { qp: 'paper', ak: 'answer-key' }[type as string] ?? 'blueprint' }));
   }
 
   downloadQp() {

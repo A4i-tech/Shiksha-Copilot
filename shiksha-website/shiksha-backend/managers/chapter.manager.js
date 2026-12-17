@@ -23,6 +23,7 @@ const Question = require("../models/question.model");
 const User = require("../models/user.model");
 const { CONTENT_STATUS, CONTENT_CURATOR_ROLE_ID } = require("../constants/content-status");
 const { stateWord } = require("../helper/content.state");
+const { textProblem, duplicates } = require("../validations/bulk.validation.helpers");
 const {
   buildIndexPath,
   checkBatch,
@@ -426,6 +427,108 @@ class ChapterManager extends BaseManager {
     } catch (err) {
       console.error("bulkUpload failed:", err);
       return formatApiReponse(false, err?.message, null);
+    }
+  }
+
+  async createMissingChapters(rows, dryRun, userId) {
+    const subjects = await MasterSubject.find({ isDeleted: { $ne: true } }).lean();
+    const out = [];
+    const siblingsByScope = new Map();
+
+    const subTopicsByChapter = new Map();
+    for (const { chapterName, ...row } of rows) {
+      const key = !row.chapterId && this._chapterKey(row, chapterName.trim());
+      if (!key) continue;
+      const own = row.isAll || !Array.isArray(row.subTopics) ? [] : row.subTopics;
+      subTopicsByChapter.set(key, [...new Set([...(subTopicsByChapter.get(key) || []), ...own])]);
+    }
+
+    for (const { chapterName, ...row } of rows) {
+      if (row.chapterId) {
+        out.push(row);
+        continue;
+      }
+      const topics = chapterName.trim();
+      const key = this._chapterKey(row, topics);
+      const found =
+        dryRun || !key
+          ? null
+          : await this._findOrCreateChapter(row, topics, subjects, userId, siblingsByScope, subTopicsByChapter.get(key));
+      out.push(
+        found?.error
+          ? { ...row, chapterId: topics, chapterProblem: found.error }
+          : { ...row, chapterId: found ? String(found._id) : topics }
+      );
+    }
+
+    return out;
+  }
+
+  // Admin approval of a draft plan or resource needs a live chapter, or the content goes live under a hidden chapter.
+  async approvalBlockedByChapter(Model, id, entity) {
+    const record = await Model.findById(id).lean();
+    if (record?.status !== CONTENT_STATUS.DRAFT) return null;
+    const chapter = await Chapter.findById(record.chapterId).lean();
+    if (chapter && chapter.isDeleted !== true) return null;
+    return formatApiReponse(
+      false,
+      `This ${entity} belongs to a chapter that is not approved yet. Approve the chapter first, then approve the ${entity}.`,
+      null
+    );
+  }
+
+  _chapterKey(row, topics) {
+    if (typeof row.subject !== "string" || typeof row.medium !== "string" || !row.subject || !row.medium) return null;
+    return [row.board, row.class, row.medium.toLowerCase(), row.subject.trim().toLowerCase(), topics.toLowerCase()].join("|");
+  }
+
+  async _findOrCreateChapter(row, topics, subjects, userId, siblingsByScope, subTopics) {
+    const subject = subjects.find(
+      (item) => item.boards.includes(row.board) && item.subjectName.toLowerCase() === row.subject.trim().toLowerCase()
+    );
+    if (!subject) return null;
+
+    const medium = row.medium.toLowerCase();
+    const scope = [subject._id, row.board, row.class, medium].join("|");
+    if (!siblingsByScope.has(scope)) {
+      const found = await Chapter.find({ subjectId: subject._id, board: row.board, standard: row.class }).lean();
+      siblingsByScope.set(scope, found.filter((item) => String(item.medium).toLowerCase() === medium));
+    }
+    const siblings = siblingsByScope.get(scope);
+
+    const twin = siblings.find((item) => item.topics.trim().toLowerCase() === topics.toLowerCase());
+    if (twin) return twin.isDeleted !== true || twin.status === CONTENT_STATUS.DRAFT ? twin : null;
+
+    const problems = [
+      textProblem(topics) && `chapterName ${textProblem(topics)}`,
+      ...subTopics.map((item, index) => textProblem(item) && `subTopics[${index}] ${textProblem(item)}`),
+      ...duplicates(subTopics).map((item) => `subTopics repeats "${item}"`),
+      !subTopics.length && "no subtopics are listed. Rows with isAll true cannot create a chapter",
+    ].filter(Boolean);
+    if (problems.length) {
+      return { error: `The new chapter "${topics}" cannot be created: ${problems.join("; ")}. List its subtopics in subTopics, or give the id of an existing chapter.` };
+    }
+
+    const chapter = {
+      subjectId: subject._id,
+      topics,
+      medium,
+      standard: row.class,
+      board: row.board,
+      orderNumber: Math.max(0, ...siblings.map((item) => item.orderNumber || 0)) + 1,
+      subTopics,
+    };
+    chapter.createKey = [subject._id, row.board, row.class, medium, topics.toLowerCase()].join("|");
+    chapter.indexPath = buildIndexPath(chapter, subject.subjectName);
+    chapter.topicsLearningOutcomes = chapter.subTopics.map((title) => ({ title, learningOutcomes: [] }));
+
+    try {
+      const created = await Chapter.create(this.withDraftMetadata(chapter, userId));
+      siblings.push(created);
+      return created;
+    } catch (err) {
+      if (err.code !== 11000) throw err;
+      return Chapter.findOne({ createKey: chapter.createKey }).lean();
     }
   }
 

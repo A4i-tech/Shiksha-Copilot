@@ -43,6 +43,7 @@ describe("TeacherLessonPlanManager", () => {
       updateForRegenerate: jest.fn(),
       getOne: jest.fn(),
       getById: jest.fn(),
+      getByTeacherAndLesson: jest.fn(),
       getRegeneratedLessonPlansCount: jest.fn(),
     };
 
@@ -594,28 +595,71 @@ describe("TeacherLessonPlanManager", () => {
 
   describe("retryLessonPlan", () => {
     it("should load the template and pass it to the bot payload", async () => {
-      mockRegeneratedDao.getById.mockResolvedValue({ status: "failed", isLoGeneratedContent: true, save: jest.fn() });
-      mockTeacherLessonPlanDao.getById.mockResolvedValue({ status: "failed", lessonId: "l1", save: jest.fn() });
+      mockRegeneratedDao.getById.mockResolvedValue({ status: "failed", recordId: "p1", isLoGeneratedContent: true, save: jest.fn() });
+      mockTeacherLessonPlanDao.getById.mockResolvedValue({ status: "failed", teacherId: "t1", lessonId: "l1", save: jest.fn() });
       mockMasterLessonDao.getById.mockResolvedValue({ _id: "l1", templateId: "tpl-1", chapterId: "c1", subTopics: [], isAll: true });
       mockTemplateDao.getById.mockResolvedValue({ workFlowId: "wf", sections: [] });
       mockChapterDao.getById.mockResolvedValue({ _id: "c1", subjectId: "s1", topics: "Algebra" });
       mockSubjectDao.getById.mockResolvedValue({ name: "Maths", subjectName: "Maths" });
       postToCopilotBot.mockResolvedValue({ status: 202, data: { instance_id: "i-2" } });
 
-      await manager.retryLessonPlan("r1", "p1");
+      await manager.retryLessonPlan("t1", "r1", "p1");
 
       expect(mockTemplateDao.getById).toHaveBeenCalledWith("tpl-1");
       expect(postToCopilotBot).toHaveBeenCalledWith(expect.objectContaining({ workflow: expect.anything() }));
     });
 
     it("should throw a 404 AppError when the chapter is missing", async () => {
-      mockRegeneratedDao.getById.mockResolvedValue({ status: "failed" });
-      mockTeacherLessonPlanDao.getById.mockResolvedValue({ status: "failed", lessonId: "l1" });
+      mockRegeneratedDao.getById.mockResolvedValue({ status: "failed", recordId: "p1" });
+      mockTeacherLessonPlanDao.getById.mockResolvedValue({ status: "failed", teacherId: "t1", lessonId: "l1" });
       mockMasterLessonDao.getById.mockResolvedValue({ _id: "l1", templateId: "tpl-1", chapterId: "c1" });
       mockTemplateDao.getById.mockResolvedValue({ sections: [] });
       mockChapterDao.getById.mockResolvedValue(null);
 
-      await expect(manager.retryLessonPlan("r1", "p1")).rejects.toMatchObject({ statusCode: 404 });
+      await expect(manager.retryLessonPlan("t1", "r1", "p1")).rejects.toMatchObject({ statusCode: 404 });
+    });
+  });
+
+  describe.each(["generateContent", "regenerateContent"])("%s regenerated lesson ownership", (method) => {
+    const notFound = "Master lesson with ID regen-1 not found. Check the lesson ID and try again.";
+
+    beforeEach(() => {
+      mockTeacherLessonPlanDao.getRegeneratedLessonPlansCount.mockResolvedValue(0);
+      mockTeacherLessonPlanDao.getByTeacherAndLesson.mockImplementation(
+        async (teacherId, lessonId) => (teacherId === "owner-1" && lessonId === "regen-1" ? { _id: "plan-1" } : null)
+      );
+      mockTemplateDao.getById.mockResolvedValue({ sections: [] });
+      mockChapterDao.getById.mockResolvedValue(null);
+    });
+
+    it("returns 404 to a non-owner before any field of the lesson is used", async () => {
+      mockMasterLessonDao.getById.mockResolvedValue({ _id: "regen-1", isRegenerated: true, chapterId: "c-1" });
+
+      await expect(manager[method]("intruder-2", { lessonId: "regen-1" })).rejects.toMatchObject({
+        statusCode: 404,
+        message: notFound,
+      });
+      expect(mockTeacherLessonPlanDao.getByTeacherAndLesson).toHaveBeenCalledWith("intruder-2", "regen-1");
+      expect(mockChapterDao.getById).not.toHaveBeenCalled();
+      expect(mockMasterLessonDao.create).not.toHaveBeenCalled();
+    });
+
+    it("lets the owner past the check", async () => {
+      mockMasterLessonDao.getById.mockResolvedValue({ _id: "regen-1", isRegenerated: true, chapterId: "c-1" });
+
+      await expect(manager[method]("owner-1", { lessonId: "regen-1" })).rejects.toThrow(
+        "Chapter with ID c-1 not found"
+      );
+      expect(mockTeacherLessonPlanDao.getByTeacherAndLesson).toHaveBeenCalledWith("owner-1", "regen-1");
+    });
+
+    it("lets any caller use an original lesson without an ownership lookup", async () => {
+      mockMasterLessonDao.getById.mockResolvedValue({ _id: "orig-1", chapterId: "c-1" });
+
+      await expect(manager[method]("intruder-2", { lessonId: "orig-1" })).rejects.toThrow(
+        "Chapter with ID c-1 not found"
+      );
+      expect(mockTeacherLessonPlanDao.getByTeacherAndLesson).not.toHaveBeenCalled();
     });
   });
 
