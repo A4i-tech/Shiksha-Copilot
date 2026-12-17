@@ -11,7 +11,7 @@ interface ListParams {
   selectedType?: string;
   selectedBoard?: string;
   selectedMedium?: string;
-  selectedClass?: string;
+  selectedClass?: number | null;
   selectedSubject?: string;
   searchTerm?: string;
   selectedMonth?: string,
@@ -32,8 +32,13 @@ interface PresentationListItem {
   metadata: any;
 }
 
-/** Any one of these shows the Generate New Content section (one per generate button). */
-export const GENERATE_PERMISSIONS = ['lesson-resource.generate', 'lesson-plan.generate', 'presentation.generate.arbitrary'];
+/** The permission behind each generate button. Holding any one shows the Generate New Content section. */
+export const GENERATE_PERMISSION = {
+  lessonResource: 'lesson-resource.generate',
+  lessonPlan: 'lesson-plan.generate',
+  presentation: 'presentation.generate.arbitrary',
+} as const;
+export const GENERATE_PERMISSIONS: string[] = Object.values(GENERATE_PERMISSION);
 
 @Component({
   selector: 'app-lesson-content-list',
@@ -41,7 +46,10 @@ export const GENERATE_PERMISSIONS = ['lesson-resource.generate', 'lesson-plan.ge
   styleUrls: ['./lesson-content-list.component.scss']
 })
 export class LessonContentListComponent implements OnInit, AfterViewInit, OnDestroy {
+  readonly generatePermission = GENERATE_PERMISSION;
   readonly generatePermissions = GENERATE_PERMISSIONS;
+  /** False when the generate section is hidden, so the search section drops its divider. */
+  readonly canGenerate: boolean;
   currentPage = 1;
   pageSize = 6;
   totalItems = 0;
@@ -108,7 +116,7 @@ export class LessonContentListComponent implements OnInit, AfterViewInit, OnDest
   selectedType: string = "all";
   selectedBoard!: any;
   selectedMedium!: any;
-  selectedClass!: any;
+  selectedClass: number | null = null;
   selectedSubject!: any;
   selectedMonth!: any;
   searchText!: string;
@@ -147,6 +155,7 @@ export class LessonContentListComponent implements OnInit, AfterViewInit, OnDest
   }
 
   constructor(private contentGenService: ContentGenerationService, private router: Router, public utilityservice: UtilityService, translateService: TranslateService) {
+    this.canGenerate = utilityservice.hasPermission(GENERATE_PERMISSIONS);
     translateService.get('Lesson Plan').subscribe(name => this.typeDropdownOptions = [{ name, value: 'lesson' }, { name: 'Resource Plan', value: 'resource' }, { name: 'Presentation', value: 'presentation' }, { name: 'All', value: 'all' }]);
   }
 

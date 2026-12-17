@@ -24,6 +24,14 @@ class ContentGenerationPage(BasePage):
         self.type_dropdown = page.get_by_test_id("type-dropdown")
         self.board_dropdown = page.get_by_test_id("board-dropdown")
 
+        # Search controls, scoped to the "Search Pre-Created Content" section
+        self.search_input_in_section = self.search_section.get_by_test_id(
+            "content-search-input"
+        )
+        self.status_dropdown_in_section = self.search_section.get_by_test_id(
+            "status-dropdown"
+        )
+
         # --- View/Edit Page (lesson-plan-view-edit) ---
         self.back_arrow = page.get_by_test_id("back-arrow-btn")
 

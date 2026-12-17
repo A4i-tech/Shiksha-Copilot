@@ -59,15 +59,15 @@
       {{ "Generate New Content" | translate }}
     </h2>
     <div class="flex gap-2 flex-wrap items-center mt-3">
-      <button data-testid="generate-lesson-resource-btn" [hasPermission]="['lesson-resource.generate']" class="btn-primary flex gap-2 items-center justify-center md:justify-start w-full md:w-fit border border-primary" routerLink="/content-generation/lesson-resources">
+      <button data-testid="generate-lesson-resource-btn" [hasPermission]="[generatePermission.lessonResource]" class="btn-primary flex gap-2 items-center justify-center md:justify-start w-full md:w-fit border border-primary" routerLink="/content-generation/lesson-resources">
         <img src="assets/icons/edit_light.svg" alt="" />
         <span class="text-sm md:text-base">{{"Generate Lesson Resource" | translate}}</span>
       </button>
-      <button data-testid="generate-lesson-plan-btn" [hasPermission]="['lesson-plan.generate']" class="btn-outline-primary flex gap-2 items-center justify-center md:justify-start w-full md:w-fit" routerLink="/content-generation/lesson-plan">
+      <button data-testid="generate-lesson-plan-btn" [hasPermission]="[generatePermission.lessonPlan]" class="btn-outline-primary flex gap-2 items-center justify-center md:justify-start w-full md:w-fit" routerLink="/content-generation/lesson-plan">
         <img src="assets/icons/edit_primary.svg" alt="" />
         <span class="text-sm md:text-base">{{'Generate Lesson Plan' | translate}}</span>
       </button>
-      <button data-testid="generate-presentation-btn" [hasPermission]="['presentation.generate.arbitrary']" class="btn-outline-primary flex gap-2 items-center justify-center md:justify-start w-full md:w-fit" routerLink="/content-generation/presentation">
+      <button data-testid="generate-presentation-btn" [hasPermission]="[generatePermission.presentation]" class="btn-outline-primary flex gap-2 items-center justify-center md:justify-start w-full md:w-fit" routerLink="/content-generation/presentation">
         <img src="assets/icons/edit_primary.svg" alt="" />
         <span class="text-sm md:text-base">{{"Generate Presentation" | translate}}</span>
       </button>
@@ -78,7 +78,7 @@
     data-testid="search-pre-created-content"
     aria-labelledby="search-pre-created-heading"
     aria-describedby="search-pre-created-description"
-    class="mt-8 pt-6 border-t border-shade-80"
+    [ngClass]="canGenerate ? 'mt-8 pt-6 border-t border-shade-80' : 'mt-6'"
   >
     <div class="flex flex-col md:flex-row md:items-end md:justify-between gap-3">
       <div>
