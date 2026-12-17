@@ -1,6 +1,10 @@
 const Joi = require("joi");
 const validateRequest = require("./common.validation");
 
+const day = Joi.string()
+	.pattern(/^\d{4}-\d{2}-\d{2}$/)
+	.custom((value, helpers) => (new Date(value).toISOString().slice(0, 10) === value ? value : helpers.error("any.invalid")));
+
 const shape = {
 	teacherId: Joi.string().required(),
 	subject: Joi.string().required(),
@@ -17,10 +21,11 @@ const shape = {
 	otherClass: Joi.string().allow(""),
 	scheduleDateTime: Joi.array()
 		.items({
-			date: Joi.date(),
+			date: day,
 			fromTime: Joi.string(),
 			toTime: Joi.string(),
 		})
+		.min(1)
 		.required(),
 };
 

@@ -29,7 +29,7 @@ describe("Schedule Validation", () => {
     lessonId: "lesson123",
     scheduleDateTime: [
       {
-        date: new Date("2026-01-25"),
+        date: "2026-01-25",
         fromTime: "09:00",
         toTime: "10:00",
       },
@@ -153,6 +153,29 @@ describe("Schedule Validation", () => {
         ...validScheduleData,
         scheduleDateTime: "not an array",
       };
+
+      validateScheduleCreate(mockReq, mockRes, mockNext);
+
+      expect(mockRes.status).toHaveBeenCalledWith(400);
+      expect(mockNext).not.toHaveBeenCalled();
+    });
+
+    it("keeps the slot date as a yyyy-mm-dd string", () => {
+      mockReq.body = { ...validScheduleData };
+
+      validateScheduleCreate(mockReq, mockRes, mockNext);
+
+      expect(mockNext).toHaveBeenCalled();
+      expect(mockReq.body.scheduleDateTime[0].date).toBe("2026-01-25");
+    });
+
+    it.each([
+      ["full ISO date", [{ date: "2026-01-25T00:00:00.000Z", fromTime: "09:00", toTime: "10:00" }]],
+      ["impossible calendar day", [{ date: "2026-02-31", fromTime: "09:00", toTime: "10:00" }]],
+      ["month 13", [{ date: "2026-13-01", fromTime: "09:00", toTime: "10:00" }]],
+      ["no slots", []],
+    ])("should fail with %s", (_, scheduleDateTime) => {
+      mockReq.body = { ...validScheduleData, scheduleDateTime };
 
       validateScheduleCreate(mockReq, mockRes, mockNext);
 
