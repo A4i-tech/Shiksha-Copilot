@@ -1,5 +1,6 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { NavigationEnd, NavigationError, Router } from '@angular/router';
+import { Subscription } from 'rxjs';
 
 import { SignInService } from './auth/sign-in.service';
 import { UtilityService } from './core/services/utility.service';
@@ -24,6 +25,7 @@ export class AppComponent implements OnInit, OnDestroy {
   idleTime = Math.round((IDLE_WARNING_THRESHOLD + IDLE_START_THRESHOLD) / 60);
 
   private clipboardObserver: MutationObserver | null = null;
+  private routerEvents?: Subscription;
   private handleBeforeUnload = () => this.idleService.stopWatching();
 
   constructor(
@@ -72,7 +74,7 @@ export class AppComponent implements OnInit, OnDestroy {
       });
     }
 
-    this.router.events.subscribe((event) => {
+    this.routerEvents = this.router.events.subscribe((event) => {
       if (event instanceof NavigationEnd) {
         if (sessionStorage.getItem(CHUNK_RELOAD_KEY) === event.urlAfterRedirects) sessionStorage.removeItem(CHUNK_RELOAD_KEY);
       }
@@ -121,6 +123,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.clipboardObserver?.disconnect();
+    this.routerEvents?.unsubscribe();
     window.removeEventListener('beforeunload', this.handleBeforeUnload);
   }
 }
