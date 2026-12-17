@@ -12,15 +12,7 @@ import { IDLE_START_THRESHOLD, IDLE_WARNING_THRESHOLD, SESSION_VERSION } from '.
 
 const CHUNK_ERROR_MESSAGE = 'This page could not load. Check your internet connection, then refresh the page.';
 const CHUNK_ERROR_PATTERN = /Loading chunk|Failed to fetch dynamically imported module|Importing a module script failed/;
-
-interface HealthResponse {
-  build?: string | null;
-}
-
-const isChunkLoadError = (error: unknown): boolean => {
-  const err = (error || {}) as { name?: string; message?: string };
-  return err.name === 'ChunkLoadError' || CHUNK_ERROR_PATTERN.test(`${err.name} ${err.message}`);
-};
+const CHUNK_RELOAD_KEY = 'chunk-reload-build';
 
 @Component({
   selector: 'app-root',
@@ -35,12 +27,8 @@ export class AppComponent implements OnInit, OnDestroy {
 
   private clipboardObserver: MutationObserver | null = null;
   private routerEvents?: Subscription;
-  private bootBuild = this.fetchBuild();
-  private recovering = false;
   private handleBeforeUnload = () => this.idleService.stopWatching();
-  private handleUnhandledRejection = (event: PromiseRejectionEvent) => {
-    this.recoverFromChunkError(event.reason);
-  };
+  private handleUnhandledRejection = (event: PromiseRejectionEvent) => this.recoverFromChunkError(event.reason);
 
   constructor(
     private authService: SignInService,
@@ -98,27 +86,33 @@ export class AppComponent implements OnInit, OnDestroy {
     this.umamiService.loadTracker();
   }
 
-  // A cached old build asks for chunks a newer deploy removed. Reload once to fetch the new build.
-  private async recoverFromChunkError(error: unknown, url?: string): Promise<void> {
-    if (!isChunkLoadError(error) || this.recovering) return;
-    this.recovering = true;
-    const [bootBuild, currentBuild] = await Promise.all([this.bootBuild, this.fetchBuild()]);
-    if (bootBuild && currentBuild && bootBuild !== currentBuild) {
-      if (url) history.replaceState(null, '', `#${url}`);
-      location.reload();
+  private async recoverFromChunkError(error: Error, url?: string): Promise<void> {
+    if (!CHUNK_ERROR_PATTERN.test(error.message)) return;
+    const build = await this.fetchBuild();
+    if (!build) {
+      this.utilityService.showError(CHUNK_ERROR_MESSAGE);
       return;
     }
-    this.recovering = false;
+    if (sessionStorage.getItem(CHUNK_RELOAD_KEY) !== build) {
+      sessionStorage.setItem(CHUNK_RELOAD_KEY, build);
+      this.reloadPage(url);
+      return;
+    }
     this.utilityService.showError(CHUNK_ERROR_MESSAGE);
+    if (url && url !== '/') this.router.navigateByUrl('/');
+  }
+
+  private reloadPage(url?: string): void {
+    if (url) history.replaceState(null, '', `#${url}`);
+    location.reload();
   }
 
   private async fetchBuild(): Promise<string | null> {
     try {
       const response = await fetch('health.json', { cache: 'no-store' });
-      if (!response.ok) return null;
-      const health = (await response.json()) as HealthResponse;
-      return health.build || null;
-    } catch {
+      return ((await response.json()) as { build: string }).build;
+    } catch (error) {
+      console.warn('Chunk recovery: health check failed.', error);
       return null;
     }
   }

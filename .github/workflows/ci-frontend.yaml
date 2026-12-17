@@ -70,7 +70,9 @@ jobs:
           push: false
           tags: shiksha-frontend-local
           load: true
-          build-args: BUILD_CONFIGURATION=production
+          build-args: |
+            SHIKSHA_COPILOT_BUILD=${{ github.sha }}
+            BUILD_CONFIGURATION=production
           cache-from: type=gha
           cache-to: type=gha,mode=max
 

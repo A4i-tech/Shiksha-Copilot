@@ -11,6 +11,5 @@ export const PermissionGuard: CanActivateFn = (
 ) => {
   const utility = inject(UtilityService);
   const router = inject(Router);
-  // A bare `false` on the first navigation leaves a blank page; landing picks the first allowed route.
   return utility.hasPermission(route.data['permissions']) || router.parseUrl('/');
 };
