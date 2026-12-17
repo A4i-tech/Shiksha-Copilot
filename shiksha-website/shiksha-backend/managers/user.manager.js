@@ -91,11 +91,14 @@ class UserManager extends BaseManager {
     this.classDao = new ClassDao();
   }
 
-  async validateTeacherClassAssignments(classes, school) {
+  async validateTeacherClassAssignments(classes, school, stored = []) {
     if (!classes?.length) return;
+    const key = (c) => JSON.stringify([c.board, c.medium, c.class, c.name, c.subject, c.sem]);
+    const storedKeys = new Set(stored.map(key));
     const curriculum = await this.classDao.getGroupClassesByBoard(school);
 
     for (const assignment of classes) {
+      if (storedKeys.has(key(assignment))) continue;
       const board = curriculum.find((item) => item._id === assignment.board);
       const medium = board?.medium.find((item) => !item.isDeleted && item.medium === assignment.medium);
       const standard = medium?.classDetails.find((item) => item.standard === assignment.class);
@@ -300,7 +303,7 @@ class UserManager extends BaseManager {
     const schoolChanged = Boolean(user.profiles.teacher && prepared && prepared.school && String(prepared.school) !== schoolDependency(user.roles));
     if (schoolChanged && !isResourceAllowed(grants, action, await this.schoolDao.getById(prepared.school))) throw new AppError("User is outside your scope", 403);
     if (payload.profiles?.teacher?.classes && !schoolRemoved && !schoolChanged) {
-      await this.validateTeacherClassAssignments(payload.profiles.teacher.classes, prepared?.school ?? schoolDependency(user.roles));
+      await this.validateTeacherClassAssignments(payload.profiles.teacher.classes, prepared?.school ?? schoolDependency(user.roles), user.profiles.teacher?.classes);
     }
 
     let forceRelogin = false;
@@ -491,7 +494,7 @@ class UserManager extends BaseManager {
   }
 
   async setProfile(user, profileData) {
-    if (profileData.classes?.length) await this.validateTeacherClassAssignments(profileData.classes, schoolDependency(user.roles));
+    if (profileData.classes?.length) await this.validateTeacherClassAssignments(profileData.classes, schoolDependency(user.roles), user.profiles.teacher?.classes);
     const updatedUser = await this.dao.setProfile(user._id, profileData);
     if (!updatedUser) {
       return formatApiReponse(false, "Teaching profile not found", null);

@@ -54,4 +54,18 @@ describe("UserManager.validateTeacherClassAssignments", () => {
     getCurriculum.mockResolvedValue(data);
     await expect(manager.validateTeacherClassAssignments([assignment({ class: 6 })], "school")).resolves.toBeUndefined();
   });
+  it("skips classes the teacher already holds, even if master data no longer has them", async () => {
+    const stale = assignment({ name: "Social Studies", subject: "social studies" });
+    await expect(manager.validateTeacherClassAssignments([stale, assignment()], "school", [stale])).resolves.toBeUndefined();
+  });
+
+  it("still validates a stored class whose sem changed", async () => {
+    const stored = assignment({ name: "Social Studies", subject: "social studies" });
+    await expect(manager.validateTeacherClassAssignments([{ ...stored, sem: 2 }], "school", [stored])).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  it("still rejects a new invalid class next to stored ones", async () => {
+    const stored = assignment({ name: "Social Studies", subject: "social studies" });
+    await expect(manager.validateTeacherClassAssignments([stored, assignment({ class: 7 })], "school", [stored])).rejects.toMatchObject({ statusCode: 400 });
+  });
 });
