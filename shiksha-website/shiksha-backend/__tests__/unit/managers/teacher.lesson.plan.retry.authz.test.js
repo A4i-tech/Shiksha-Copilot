@@ -33,12 +33,13 @@ describe("TeacherLessonPlanManager.retryLessonPlan ownership", () => {
     regenDao = { getById: jest.fn().mockResolvedValue(log), update: jest.fn() };
     TeacherLessonPlanDao.mockImplementation(() => planDao);
     RegeneratedLessonResourceDao.mockImplementation(() => regenDao);
-    MasterLessonDao.mockImplementation(() => ({ getById: jest.fn().mockResolvedValue({ _id: "l-1", chapterId: "c-1" }) }));
+    MasterLessonDao.mockImplementation(() => ({ getById: jest.fn().mockResolvedValue({ _id: "l-1", templateId: "tpl-1", chapterId: "c-1" }) }));
     ChapterDao.mockImplementation(() => ({ getById: jest.fn().mockResolvedValue({ _id: "c-1", subjectId: "s-1", topics: "t" }) }));
     MasterSubjectDao.mockImplementation(() => ({ getById: jest.fn().mockResolvedValue({ _id: "s-1", name: "Maths" }) }));
-    [LessonPlanTemplateDao, LessonFeedbackDao].forEach((D) =>
+    [LessonFeedbackDao].forEach((D) =>
       D.mockImplementation(() => ({ getById: jest.fn(), getOne: jest.fn(), update: jest.fn() }))
     );
+    LessonPlanTemplateDao.mockImplementation(() => ({ getById: jest.fn().mockResolvedValue({ sections: [] }) }));
     postToCopilotBot.mockResolvedValue({ status: 202, data: { instance_id: "inst-1" } });
     manager = new TeacherLessonPlanManager();
   });
@@ -74,7 +75,6 @@ describe("TeacherLessonPlanManager.retryLessonPlan ownership", () => {
   });
 
   it("calls the LLM service once for the owner with a matching failed log", async () => {
-    // base retryLessonPlan passes no template, so the real payload builder throws
     jest.spyOn(manager, "_createBotPayload").mockReturnValue({});
     await manager.retryLessonPlan("owner-1", "regen-1", "rec-1");
     expect(postToCopilotBot).toHaveBeenCalledTimes(1);
