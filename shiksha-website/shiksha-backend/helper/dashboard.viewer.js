@@ -7,6 +7,7 @@ const ANALYTICS_VIEW = "analytics.view";
 const SEPARATOR = " / ";
 
 const schoolDao = new SchoolDao();
+
 const unique = (list) => [...new Set(list)];
 
 // The header reads state / district / block / school, so the zone is left out unless the role is bound to a zone.
