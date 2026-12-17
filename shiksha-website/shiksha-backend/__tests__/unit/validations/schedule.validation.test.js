@@ -172,6 +172,7 @@ describe("Schedule Validation", () => {
     it.each([
       ["full ISO date", [{ date: "2026-01-25T00:00:00.000Z", fromTime: "09:00", toTime: "10:00" }]],
       ["impossible calendar day", [{ date: "2026-02-31", fromTime: "09:00", toTime: "10:00" }]],
+      ["non-leap 29 February", [{ date: "2025-02-29", fromTime: "09:00", toTime: "10:00" }]],
       ["month 13", [{ date: "2026-13-01", fromTime: "09:00", toTime: "10:00" }]],
       ["no slots", []],
     ])("should fail with %s", (_, scheduleDateTime) => {
@@ -181,6 +182,61 @@ describe("Schedule Validation", () => {
 
       expect(mockRes.status).toHaveBeenCalledWith(400);
       expect(mockNext).not.toHaveBeenCalled();
+    });
+
+    it("should accept 29 February in a leap year", () => {
+      mockReq.body = {
+        ...validScheduleData,
+        scheduleDateTime: [{ date: "2024-02-29", fromTime: "09:00", toTime: "10:00" }],
+      };
+
+      validateScheduleCreate(mockReq, mockRes, mockNext);
+
+      expect(mockNext).toHaveBeenCalled();
+      expect(mockRes.status).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["date", { fromTime: "09:00", toTime: "10:00" }],
+      ["fromTime", { date: "2026-01-25", toTime: "10:00" }],
+      ["toTime", { date: "2026-01-25", fromTime: "09:00" }],
+    ])("should fail when slot %s is missing", (_, slot) => {
+      mockReq.body = { ...validScheduleData, scheduleDateTime: [slot] };
+
+      validateScheduleCreate(mockReq, mockRes, mockNext);
+
+      expect(mockRes.status).toHaveBeenCalledWith(400);
+      expect(mockNext).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ["single-digit hour", "9:00", "10:00"],
+      ["short minute", "09:0", "10:00"],
+      ["missing colon", "0900", "10:00"],
+      ["seconds included", "09:00:00", "10:00"],
+      ["bad toTime", "09:00", "10:0"],
+    ])("should fail with %s time format", (_, fromTime, toTime) => {
+      mockReq.body = {
+        ...validScheduleData,
+        scheduleDateTime: [{ date: "2026-01-25", fromTime, toTime }],
+      };
+
+      validateScheduleCreate(mockReq, mockRes, mockNext);
+
+      expect(mockRes.status).toHaveBeenCalledWith(400);
+      expect(mockNext).not.toHaveBeenCalled();
+    });
+
+    it("should accept 24:00 as toTime", () => {
+      mockReq.body = {
+        ...validScheduleData,
+        scheduleDateTime: [{ date: "2026-01-25", fromTime: "23:00", toTime: "24:00" }],
+      };
+
+      validateScheduleCreate(mockReq, mockRes, mockNext);
+
+      expect(mockNext).toHaveBeenCalled();
+      expect(mockRes.status).not.toHaveBeenCalled();
     });
   });
 
