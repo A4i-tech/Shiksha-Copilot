@@ -46,6 +46,26 @@ describe('AppComponent', () => {
       sessionStorage.removeItem('chunk-reload-url');
     });
 
+    it('stops without navigating when the landing page fails twice', () => {
+      const app = TestBed.createComponent(AppComponent).componentInstance as any;
+      const showError = spyOn(TestBed.inject(UtilityService), 'showError');
+      const navigate = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
+      sessionStorage.setItem('chunk-reload-url', '/');
+      app.recoverFromChunkError(chunkError('/'));
+      expect(showError).toHaveBeenCalledTimes(1);
+      expect(navigate).not.toHaveBeenCalled();
+      sessionStorage.removeItem('chunk-reload-url');
+    });
+
+    it('shows a message without reloading when the browser is offline', () => {
+      const app = TestBed.createComponent(AppComponent).componentInstance as any;
+      const showError = spyOn(TestBed.inject(UtilityService), 'showError');
+      spyOnProperty(Navigator.prototype, 'onLine', 'get').and.returnValue(false);
+      app.recoverFromChunkError(chunkError('/question-papers'));
+      expect(showError).toHaveBeenCalledTimes(1);
+      expect(sessionStorage.getItem('chunk-reload-url')).toBeNull();
+    });
+
     it('ignores navigation errors that are not chunk failures', () => {
       const app = TestBed.createComponent(AppComponent).componentInstance as any;
       const showError = spyOn(TestBed.inject(UtilityService), 'showError');

@@ -10,6 +10,7 @@ import { UmamiUserSchema } from './shared/interfaces/umami.interface';
 import { IDLE_START_THRESHOLD, IDLE_WARNING_THRESHOLD, SESSION_VERSION } from './shared/utility/constant.util';
 
 const CHUNK_RELOAD_KEY = 'chunk-reload-url';
+const CHUNK_ERROR_MESSAGE = 'This page could not load. Check your internet connection, then refresh the page.';
 
 @Component({
   selector: 'app-root',
@@ -86,9 +87,16 @@ export class AppComponent implements OnInit, OnDestroy {
   // A cached old build asks for chunks a newer deploy removed. Reload once to fetch the new build.
   private recoverFromChunkError({ error, url }: NavigationError): void {
     if (!/ChunkLoadError|Loading chunk/.test(`${error?.name} ${error?.message}`)) return;
+    if (!navigator.onLine) {
+      this.utilityService.showError(CHUNK_ERROR_MESSAGE);
+      return;
+    }
     if (sessionStorage.getItem(CHUNK_RELOAD_KEY) === url) {
-      this.utilityService.showError('This page could not load. Check your internet connection, then refresh the page.');
-      this.router.navigateByUrl('/'); // a failed first navigation leaves a blank page
+      this.utilityService.showError(CHUNK_ERROR_MESSAGE);
+      if (url !== '/') {
+        sessionStorage.setItem(CHUNK_RELOAD_KEY, '/');
+        this.router.navigateByUrl('/'); // a failed first navigation leaves a blank page
+      }
       return;
     }
     sessionStorage.setItem(CHUNK_RELOAD_KEY, url);
