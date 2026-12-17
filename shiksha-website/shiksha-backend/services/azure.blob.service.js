@@ -11,6 +11,10 @@ const connectionString = process.env.AZURE_STORAGE_CONNECTION_STRING;
 const accountName = process.env.AZURE_STORAGE_ACCOUNT_NAME;
 const containerName = process.env.AZURE_STORAGE_CONTAINER_NAME;
 
+if (!containerName) {
+    throw new Error("AZURE_STORAGE_CONTAINER_NAME is not set. Set it to the Azure container name, or set STORAGE_BACKEND=s3 to use an S3-compatible store.");
+}
+
 // Dual auth: connection string (local dev) or DefaultAzureCredential (production)
 /** @type {BlobServiceClient} */
 let blobServiceClient;
@@ -36,10 +40,7 @@ if (connectionString) {
 async function uploadToStorage(file, fileName, mimeType) {
     try {
         const containerClient = blobServiceClient.getContainerClient(containerName);
-        const containerExists = await containerClient.exists();
-        if (!containerExists) {
-            await containerClient.create();
-        }
+        await containerClient.createIfNotExists();
 
         const blockBlobClient = containerClient.getBlockBlobClient(fileName);
 
@@ -59,7 +60,7 @@ async function uploadToStorage(file, fileName, mimeType) {
 
 async function uploadStreamToStorage(stream, fileName, mimeType, onProgress) {
     const containerClient = blobServiceClient.getContainerClient(containerName);
-    if (!await containerClient.exists()) await containerClient.create();
+    await containerClient.createIfNotExists();
 
     const blockBlobClient = containerClient.getBlockBlobClient(fileName);
     await blockBlobClient.uploadStream(stream, 4 * 1024 * 1024, 2, {
@@ -105,15 +106,14 @@ async function getPreSignedUrl(blobName, expiryInSeconds) {
         ).toString();
     }
 
-    const resolvedAccountName = accountName || connectionString?.match(/AccountName=([^;]+)/)?.[1];
-    const blobUrl = `https://${resolvedAccountName}.blob.core.windows.net/${containerName}/${blobName}?${sasToken}`;
-    return blobUrl;
+    return `${blobServiceClient.getContainerClient(containerName).getBlockBlobClient(blobName).url}?${sasToken}`;
 }
 
 function getBlobName(blobRef) {
     try {
-        const pathname = decodeURIComponent(new URL(blobRef).pathname).replace(/^\/+/, "");
-        return pathname.startsWith(`${containerName}/`) ? pathname.slice(containerName.length + 1) : pathname;
+        const pathname = decodeURIComponent(new URL(blobRef).pathname);
+        const containerPath = `${decodeURIComponent(new URL(blobServiceClient.getContainerClient(containerName).url).pathname)}/`;
+        return pathname.startsWith(containerPath) ? pathname.slice(containerPath.length) : pathname.replace(/^\/+/, "");
     } catch {
         return blobRef;
     }
@@ -127,7 +127,7 @@ async function getBlobContent(blobRef, contentType) {
 }
 
 async function deleteFromStorage(blobRef) {
-    return blobServiceClient.getContainerClient(containerName).deleteBlob(getBlobName(blobRef));
+    return blobServiceClient.getContainerClient(containerName).getBlobClient(getBlobName(blobRef)).deleteIfExists();
 }
 
 async function getPreSignedProfileImageUrl(userId) {
@@ -138,14 +138,8 @@ async function getPreSignedProfileImageUrl(userId) {
 }
 
 async function getPreSignedFileUrl(filePath) {
-    const parsedUrl = new URL(filePath);
-    const pathname = decodeURIComponent(parsedUrl.pathname);
-    const blobPath = pathname.startsWith('/') ? pathname.slice(1) : pathname;
-    const filename = blobPath.split('/').pop();
     const linkExpiry = 7 * 24 * 60 * 60;
-    const destinationObject = filename;
-    const fileUrl = await getPreSignedUrl(destinationObject, linkExpiry);
-    return fileUrl;
+    return getPreSignedUrl(getBlobName(filePath), linkExpiry);
 }
 
 module.exports = { uploadToStorage, uploadStreamToStorage, deleteFromStorage, getPreSignedProfileImageUrl, getPreSignedFileUrl, getBlobContent };

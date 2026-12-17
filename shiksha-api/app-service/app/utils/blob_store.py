@@ -1,83 +1,82 @@
 import os
+from functools import cache
 from typing import List
+from urllib.parse import urlsplit
 
-from azure.core.exceptions import AzureError
-from azure.identity.aio import DefaultAzureCredential
-from azure.storage.blob.aio import BlobServiceClient as AsyncBlobServiceClient
 import aiofiles
+import obstore
+from obstore.auth.azure import AzureCredentialProvider
+from obstore.store import AzureStore, S3Store
 
 from app.config import settings
 
+HTTP_OPTIONS = {"allow_http": True}
+
+
+def parse_connection_string(connection_string: str) -> dict:
+    parts = dict(item.split("=", 1) for item in connection_string.split(";") if item)
+    return {
+        "account_name": parts["AccountName"],
+        "account_key": parts["AccountKey"],
+        "endpoint": parts.get("BlobEndpoint")
+        or "{}://{}.blob.{}".format(
+            parts.get("DefaultEndpointsProtocol", "https"),
+            parts["AccountName"],
+            parts.get("EndpointSuffix", "core.windows.net"),
+        ),
+    }
+
+
+@cache
+def get_store(container: str):
+    if settings.storage_backend == "s3":
+        return S3Store(
+            container,
+            endpoint=settings.s3_endpoint_url,
+            access_key_id=settings.s3_access_key_id,
+            secret_access_key=settings.s3_secret_access_key,
+            region=settings.s3_region,
+            client_options=HTTP_OPTIONS,
+        )
+    if settings.blob_store_connection_string:
+        return AzureStore(
+            container,
+            **parse_connection_string(settings.blob_store_connection_string),
+            client_options=HTTP_OPTIONS,
+        )
+    if settings.blob_store_url:
+        host = urlsplit(settings.blob_store_url).hostname
+        return AzureStore(
+            container,
+            account_name=host.split(".")[0],
+            endpoint=settings.blob_store_url,
+            credential_provider=AzureCredentialProvider(),
+            client_options=HTTP_OPTIONS,
+        )
+    raise ValueError("Either BLOB_STORE_CONNECTION_STRING or BLOB_STORE_URL must be set.")
+
 
 class BlobStore:
-    """
-    Async helper for interacting with Azure Blob Storage.
-
-    Auth:
-      - connection string (local/dev)
-      - DefaultAzureCredential + account URL (prod/Azure)
-    """
-
-    def __init__(self):
-        connection_string = settings.blob_store_connection_string
-        account_url = settings.blob_store_url
-
-        if connection_string:
-            # async client from connection string
-            self._async_svc = AsyncBlobServiceClient.from_connection_string(
-                connection_string
-            )
-        elif account_url:
-            cred = DefaultAzureCredential()
-            self._async_svc = AsyncBlobServiceClient(
-                account_url=account_url, credential=cred
-            )
-        else:
-            raise ValueError(
-                "Either BLOB_STORE_CONNECTION_STRING or BLOB_STORE_URL must be set."
-            )
-
     async def download_blobs_to_folder(
         self, prefix: str, target_folder: str = "blob_downloads"
     ) -> List[str]:
-        """
-        Async download all blobs whose names start with `prefix`
-        into a local subfolder under /tmp (or wherever you like).
-
-        Args:
-          prefix: in the form "container/prefix_path"
-          target_folder: local directory root for downloads
-
-        Returns:
-          List of local file paths written.
-
-        Raises:
-          ValueError, RuntimeError
-        """
+        """prefix has the form "container/prefix_path". Returns the local paths written."""
         if not prefix or "/" not in prefix:
             raise ValueError("Prefix must be in the format 'container/prefix_path'.")
 
         container_name, blob_prefix = prefix.split("/", 1)
+        store = get_store(container_name)
+        os.makedirs(target_folder, exist_ok=True)
         downloaded_files: List[str] = []
 
-        try:
-            async with self._async_svc.get_container_client(container_name) as container_client:
-                # list_blobs is async iterable
-                async for blob_props in container_client.list_blobs(name_starts_with=blob_prefix):
-                    blob_name = blob_props.name
-                    blob_client = container_client.get_blob_client(blob_name)
-                    stream = await blob_client.download_blob()
-                    data = await stream.readall()
-
-                    file_name = blob_name.split("/")[-1]
-                    local_path = os.path.join(target_folder, file_name)
-                    os.makedirs(os.path.dirname(local_path), exist_ok=True)
-
-                    # write without blocking the event loop
-                    async with aiofiles.open(local_path, "wb") as f:
-                        await f.write(data)
-
-                    downloaded_files.append(local_path)
-            return downloaded_files
-        except AzureError as e:
-            raise RuntimeError(f"Failed to download blobs asynchronously: {e}") from e
+        async for batch in obstore.list(store, prefix=blob_prefix):
+            for item in batch:
+                if item["size"] == 0:
+                    continue
+                result = await obstore.get_async(store, item["path"])
+                data = bytes(await result.bytes_async())
+                local_path = os.path.join(target_folder, item["path"].split("/")[-1])
+                async with aiofiles.open(local_path, "wb") as f:
+                    await f.write(data)
+                downloaded_files.append(local_path)
+        return downloaded_files
