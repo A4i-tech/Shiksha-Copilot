@@ -320,6 +320,8 @@ class UserManager extends BaseManager {
     } else if (schoolChanged) {
       user.profiles.teacher.isProfileCompleted = false;
       user.profiles.teacher.classes = [];
+    } else if (prepared?.school && !user.profiles.teacher) {
+      user.profiles.teacher = { facilities: [], classes: [], isProfileCompleted: false };
     }
     if (forceRelogin) user.isLoginAllowed = false;
 
