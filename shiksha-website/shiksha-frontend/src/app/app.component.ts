@@ -1,5 +1,5 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
-import { NavigationEnd, NavigationError, Router } from '@angular/router';
+import { NavigationError, Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 
 import { SignInService } from './auth/sign-in.service';
@@ -10,8 +10,17 @@ import { UmamiService } from './shared/services/umami.service';
 import { UmamiUserSchema } from './shared/interfaces/umami.interface';
 import { IDLE_START_THRESHOLD, IDLE_WARNING_THRESHOLD, SESSION_VERSION } from './shared/utility/constant.util';
 
-const CHUNK_RELOAD_KEY = 'chunk-reload-url';
 const CHUNK_ERROR_MESSAGE = 'This page could not load. Check your internet connection, then refresh the page.';
+const CHUNK_ERROR_PATTERN = /Loading chunk|Failed to fetch dynamically imported module|Importing a module script failed/;
+
+interface HealthResponse {
+  build?: string | null;
+}
+
+const isChunkLoadError = (error: unknown): boolean => {
+  const err = (error || {}) as { name?: string; message?: string };
+  return err.name === 'ChunkLoadError' || CHUNK_ERROR_PATTERN.test(`${err.name} ${err.message}`);
+};
 
 @Component({
   selector: 'app-root',
@@ -26,7 +35,12 @@ export class AppComponent implements OnInit, OnDestroy {
 
   private clipboardObserver: MutationObserver | null = null;
   private routerEvents?: Subscription;
+  private bootBuild = this.fetchBuild();
+  private recovering = false;
   private handleBeforeUnload = () => this.idleService.stopWatching();
+  private handleUnhandledRejection = (event: PromiseRejectionEvent) => {
+    this.recoverFromChunkError(event.reason);
+  };
 
   constructor(
     private authService: SignInService,
@@ -75,35 +89,38 @@ export class AppComponent implements OnInit, OnDestroy {
     }
 
     this.routerEvents = this.router.events.subscribe((event) => {
-      if (event instanceof NavigationEnd) {
-        if (sessionStorage.getItem(CHUNK_RELOAD_KEY) === event.urlAfterRedirects) sessionStorage.removeItem(CHUNK_RELOAD_KEY);
-      }
-      else if (event instanceof NavigationError) this.recoverFromChunkError(event);
+      if (event instanceof NavigationError) this.recoverFromChunkError(event.error, event.url);
     });
 
     window.addEventListener('beforeunload', this.handleBeforeUnload);
+    window.addEventListener('unhandledrejection', this.handleUnhandledRejection);
 
     this.umamiService.loadTracker();
   }
 
   // A cached old build asks for chunks a newer deploy removed. Reload once to fetch the new build.
-  private recoverFromChunkError({ error, url }: NavigationError): void {
-    if (!/ChunkLoadError|Loading chunk/.test(`${error?.name} ${error?.message}`)) return;
-    if (!navigator.onLine) {
-      this.utilityService.showError(CHUNK_ERROR_MESSAGE);
+  private async recoverFromChunkError(error: unknown, url?: string): Promise<void> {
+    if (!isChunkLoadError(error) || this.recovering) return;
+    this.recovering = true;
+    const [bootBuild, currentBuild] = await Promise.all([this.bootBuild, this.fetchBuild()]);
+    if (bootBuild && currentBuild && bootBuild !== currentBuild) {
+      if (url) history.replaceState(null, '', `#${url}`);
+      location.reload();
       return;
     }
-    if (sessionStorage.getItem(CHUNK_RELOAD_KEY) === url) {
-      this.utilityService.showError(CHUNK_ERROR_MESSAGE);
-      if (url !== '/') {
-        sessionStorage.setItem(CHUNK_RELOAD_KEY, '/');
-        this.router.navigateByUrl('/'); // a failed first navigation leaves a blank page
-      }
-      return;
+    this.recovering = false;
+    this.utilityService.showError(CHUNK_ERROR_MESSAGE);
+  }
+
+  private async fetchBuild(): Promise<string | null> {
+    try {
+      const response = await fetch('health.json', { cache: 'no-store' });
+      if (!response.ok) return null;
+      const health = (await response.json()) as HealthResponse;
+      return health.build || null;
+    } catch {
+      return null;
     }
-    sessionStorage.setItem(CHUNK_RELOAD_KEY, url);
-    history.replaceState(null, '', `#${url}`);
-    location.reload();
   }
 
   skipToMainContent(event: Event): void {
@@ -125,5 +142,6 @@ export class AppComponent implements OnInit, OnDestroy {
     this.clipboardObserver?.disconnect();
     this.routerEvents?.unsubscribe();
     window.removeEventListener('beforeunload', this.handleBeforeUnload);
+    window.removeEventListener('unhandledrejection', this.handleUnhandledRejection);
   }
 }
