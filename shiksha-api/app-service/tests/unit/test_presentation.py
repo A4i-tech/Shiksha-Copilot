@@ -67,3 +67,43 @@ def test_rate_limit_backoff_is_exponential_with_jitter():
         now = time.time()
         delay = svc._error_metadata(job, "x", "exceeded rate limit")["metadata.error.next_attempt"] - now
         assert low <= delay < low + 31
+
+
+async def test_youtube_search_keeps_only_indian_english(monkeypatch):
+    from app.config import settings
+    from app.services.presentation import utils
+
+    def item(video_id, channel_id, title=None):
+        return {"id": {"videoId": video_id}, "snippet": {
+            "title": title or video_id, "description": "d", "channelTitle": "c", "publishedAt": "p",
+            "channelId": channel_id, "thumbnails": {"default": {"url": "https://i.ytimg.com/x.jpg"}}}}
+
+    class Response:
+        def __init__(self, data): self.data = data
+        async def json(self): return self.data
+
+    class Client:
+        async def __aenter__(self): return self
+        async def __aexit__(self, *exc): return False
+        async def get(self, url, params=None):
+            if url.endswith("/search"):
+                self.params = params
+                return Response({"items": [item("indian", "in"), item("hindi", "hindi_ch"), item("foreign", "us"),
+                                           item("hindi_title", "in", "जल चक्र | Water Cycle")]})
+            if url.endswith("/videos"):
+                return Response({"items": [
+                    {"id": "indian", "snippet": {"defaultAudioLanguage": "en"}},
+                    {"id": "hindi", "snippet": {"defaultAudioLanguage": "hi"}},
+                    {"id": "foreign", "snippet": {"defaultAudioLanguage": "en"}},
+                    {"id": "hindi_title", "snippet": {}}]})
+            return Response({"items": [
+                {"id": "in", "snippet": {"country": "IN"}},
+                {"id": "hindi_ch", "snippet": {"country": "IN"}},
+                {"id": "us", "snippet": {"country": "US"}}]})
+
+    client = Client()
+    monkeypatch.setattr(utils, "_client", lambda: client)
+    monkeypatch.setattr(settings, "youtube_api_key", "SECRET")
+    found = await utils.youtube_video_search("cells", 2)
+    assert client.params["regionCode"] == "IN" and client.params["relevanceLanguage"] == "en"
+    assert [str(v.url) for v in found] == ["https://www.youtube.com/watch?v=indian"]
