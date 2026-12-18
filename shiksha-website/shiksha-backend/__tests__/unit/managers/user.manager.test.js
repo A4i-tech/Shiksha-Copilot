@@ -1,3 +1,5 @@
+jest.mock("../../../helper/scope.helper", () => ({ ...jest.requireActual("../../../helper/scope.helper"), assertCanAssign: jest.fn().mockResolvedValue("school1") }));
+
 const UserManager = require("../../../managers/user.manager");
 
 const assignment = (changes = {}) => ({ board: "board", medium: "English", class: 5, name: "Math", subject: "Mathematics", sem: 1, ...changes });
@@ -53,5 +55,22 @@ describe("UserManager.validateTeacherClassAssignments", () => {
     data[0].subjects[0].subjects[0].applicableClasses = [];
     getCurriculum.mockResolvedValue(data);
     await expect(manager.validateTeacherClassAssignments([assignment({ class: 6 })], "school")).resolves.toBeUndefined();
+  });
+});
+
+describe("UserManager.update teacher profile", () => {
+  const Role = require("../../../models/role.model");
+  const actor = { _id: "actor", roles: [{ role: { isSuperUser: true } }] };
+
+  it("recreates the teacher profile when a school role is added back", async () => {
+    const user = { _id: "u1", identity: {}, roles: [], profiles: {}, save: jest.fn() };
+    jest.spyOn(Role, "find").mockResolvedValue([{ _id: "r1", scopeType: "SCHOOL" }]);
+    const manager = new UserManager();
+    manager.dao = { getById: jest.fn().mockResolvedValue(user) };
+
+    await manager.update("u1", { roles: [{ roleId: "r1", dep: "school1" }] }, actor);
+
+    expect(user.profiles.teacher).toEqual({ facilities: [], classes: [], isProfileCompleted: false });
+    expect(user.save).toHaveBeenCalled();
   });
 });
