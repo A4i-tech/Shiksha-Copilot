@@ -1,4 +1,10 @@
+const Role = require("../../../models/role.model");
 const UserManager = require("../../../managers/user.manager");
+
+jest.mock("../../../helper/scope.helper", () => ({
+  ...jest.requireActual("../../../helper/scope.helper"),
+  assertCanAssign: jest.fn().mockResolvedValue("school1"),
+}));
 
 const assignment = (changes = {}) => ({ board: "board", medium: "English", class: 5, name: "Math", subject: "Mathematics", sem: 1, ...changes });
 const curriculum = () => [{
@@ -67,5 +73,39 @@ describe("UserManager.validateTeacherClassAssignments", () => {
   it("still rejects a new invalid class next to stored ones", async () => {
     const stored = assignment({ name: "Social Studies", subject: "social studies" });
     await expect(manager.validateTeacherClassAssignments([stored, assignment({ class: 7 })], "school", [stored])).rejects.toMatchObject({ statusCode: 400 });
+  });
+});
+
+describe("UserManager.update teacher profile", () => {
+  const actor = { _id: "actor", roles: [{ role: { isSuperUser: true } }] };
+  const payload = { roles: [{ roleId: "r1", dep: "school1" }] };
+  const emptyProfile = { facilities: [], classes: [], isProfileCompleted: false };
+  let manager;
+
+  const run = async (profiles, body = payload) => {
+    const user = { _id: "u1", identity: {}, roles: [], profiles, save: jest.fn() };
+    manager.dao = { getById: jest.fn().mockResolvedValue(user) };
+    await manager.update("u1", body, actor);
+    return user;
+  };
+
+  beforeEach(() => {
+    jest.spyOn(Role, "find").mockResolvedValue([{ _id: "r1", scopeType: "SCHOOL" }]);
+    manager = new UserManager();
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it("recreates the teacher profile when a school role is added back", async () => {
+    expect((await run({})).profiles.teacher).toEqual(emptyProfile);
+  });
+
+  it("does not make a school admin a teacher", async () => {
+    expect((await run({ admin: { state: "KA" } })).profiles.teacher).toBeUndefined();
+  });
+
+  it("fills the missing fields of a partial teacher payload", async () => {
+    const user = await run({}, { ...payload, profiles: { teacher: { facilities: ["lab"] } } });
+    expect(user.profiles.teacher).toEqual({ ...emptyProfile, facilities: ["lab"] });
   });
 });

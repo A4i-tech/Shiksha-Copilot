@@ -27,6 +27,8 @@ const AuditLog = require("../models/audit.log.model");
 const startAuditJob = require("../helper/audit.job.helper");
 const { uploadToStorage } = require("../services/azure.blob.service");
 
+const emptyTeacherProfile = () => ({ facilities: [], classes: [], isProfileCompleted: false });
+
 async function prepareAssignments(input, actor, current, teacher, permission) {
   const roles = await Role.find({ _id: { $in: input.map((assignment) => assignment.roleId) }, isDeleted: false });
   const roleById = new Map(roles.map((role) => [String(role._id), role]));
@@ -317,12 +319,14 @@ class UserManager extends BaseManager {
       forceRelogin ||= current.length !== next.length || current.some((assignment) => !next.includes(assignment));
       user.roles = prepared.assignments;
     }
-    for (const [type, profile] of Object.entries(payload.profiles || {})) Object.assign(user.profiles[type] ||= {}, profile);
+    for (const [type, profile] of Object.entries(payload.profiles || {})) Object.assign(user.profiles[type] ||= type === "teacher" ? emptyTeacherProfile() : {}, profile);
     if (schoolRemoved) {
       user.profiles.teacher = undefined;
     } else if (schoolChanged) {
       user.profiles.teacher.isProfileCompleted = false;
       user.profiles.teacher.classes = [];
+    } else if (prepared?.school && !user.profiles.teacher && !user.profiles.admin) {
+      user.profiles.teacher = emptyTeacherProfile();
     }
     if (forceRelogin) user.isLoginAllowed = false;
 
@@ -424,7 +428,7 @@ class UserManager extends BaseManager {
         const user = {
           identity: { name: row.name, phone },
           roles: roles.map((role) => ({ roleId: String(role._id), dep: String(school._id) })),
-          profiles: { teacher: { facilities: [], classes: [], isProfileCompleted: false } },
+          profiles: { teacher: emptyTeacherProfile() },
         };
         const { error } = bulkUploadSchema.validate(user);
         if (error) {
