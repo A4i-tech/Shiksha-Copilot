@@ -41,6 +41,9 @@ A Dockerfile is present in the repository's root directory.
 4. Go to **Networking** → **Public Networking** → **Generate Domain**, copy `https://<your>.up.railway.app`.
 5. Visit `https://<your>.up.railway.app/docs` to confirm Swagger UI loads.
 
+## Presentation job queue
+Presentation jobs run in a worker process. The API saves a job and publishes a message. Set `QUEUE_PROVIDER` to `mongo` (default), `nats` or `azure_storage_queue`. Set `SHIKSHA_ROLE=worker` on the worker. See `shiksha-api/app-service/README.md` for the settings of each provider.
+
 ## Evaluate the service
 Verify the service is running by visiting the `/health` endpoint or by executing `curl -s 'http://<your-url>/health' -H 'accept: application/json'`.
 You should receive:
