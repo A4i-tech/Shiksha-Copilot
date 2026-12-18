@@ -316,13 +316,13 @@ class UserManager extends BaseManager {
       forceRelogin ||= current.length !== next.length || current.some((assignment) => !next.includes(assignment));
       user.roles = prepared.assignments;
     }
-    for (const [type, profile] of Object.entries(payload.profiles || {})) Object.assign(user.profiles[type] ||= {}, profile);
+    for (const [type, profile] of Object.entries(payload.profiles || {})) Object.assign(user.profiles[type] ||= type === "teacher" ? emptyTeacherProfile() : {}, profile);
     if (schoolRemoved) {
       user.profiles.teacher = undefined;
     } else if (schoolChanged) {
       user.profiles.teacher.isProfileCompleted = false;
       user.profiles.teacher.classes = [];
-    } else if (prepared?.school && !user.profiles.teacher) {
+    } else if (prepared?.school && !user.profiles.teacher && !user.profiles.admin) {
       user.profiles.teacher = emptyTeacherProfile();
     }
     if (forceRelogin) user.isLoginAllowed = false;
