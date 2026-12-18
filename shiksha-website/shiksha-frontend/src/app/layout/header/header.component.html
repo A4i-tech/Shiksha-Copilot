@@ -4,8 +4,9 @@
   <button
     class="p-2 rounded-md lg:hidden"
     type="button"
-    (click)="openSidebar()"
-    aria-label="Open navigation menu"
+    (click)="sidebarService.sidebarOpen.set(true)"
+    [attr.aria-label]="'Open navigation menu' | translate"
+    [attr.aria-controls]="sidebarService.navId"
     [attr.aria-expanded]="sidebarService.sidebarOpen() ? 'true' : 'false'"
   >
     <svg

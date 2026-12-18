@@ -65,6 +65,7 @@
   "Enter Resources details": "Enter Resources details",
   "Logout": "Logout",
   "Open navigation menu": "Open navigation menu",
+  "Close navigation menu": "Close navigation menu",
   "My Schedules": "My Schedules",
   "Create": "Create",
   "Previous Week": " Previous Week",
@@ -503,7 +504,8 @@
   "Exit Without Saving": "Exit Without Saving",
   "You have unsaved changes. Do you want to save them as a draft before leaving?": "You have unsaved changes. Do you want to save them as a draft before leaving?",
   "Activate Teacher": "Activate Teacher",
-  "Learning Outcomes cannot be empty": "Learning Outcomes cannot be empty",
+  "This sub-topic has no learning outcomes. Choose another sub-topic.": "This sub-topic has no learning outcomes. Choose another sub-topic.",
+  "Some required details are missing.": "Some required details are missing.",
   "Reset": "Reset",
   "Regenerate Lesson Plan": [
     {

@@ -8,6 +8,9 @@ class ContentGenerationPage(BasePage):
 
         # --- List Page (lesson-content-list) ---
         self.list_heading = page.get_by_test_id("lesson-content-heading")
+
+        # --- Lesson plan form (lesson-plan-resource-details) ---
+        self.lesson_form_submit_btn = page.locator("form button[type='submit']")
         self.generate_resource_btn = page.get_by_test_id(
             "generate-lesson-resource-btn"
         )
@@ -59,6 +62,17 @@ class ContentGenerationPage(BasePage):
         # Card details
         self.card_subject_labels = page.get_by_test_id("card-subject-label")
         self.card_view_buttons = page.get_by_test_id("card-view-button")
+
+    def navigate_to_lesson_plan_form(self, base_url: str):
+        self.page.goto(f"{base_url}/#/content-generation/lesson-plan")
+        self.page.wait_for_load_state("networkidle")
+
+    def invalid_field_order(self) -> dict:
+        """How many fields are marked invalid, and where the focused element is among them."""
+        return self.page.evaluate(
+            """() => { const invalid = [...document.querySelectorAll('form [aria-invalid="true"]')];
+                       return { count: invalid.length, focusedIndex: invalid.indexOf(document.activeElement) }; }"""
+        )
 
     def navigate_to_list(self, base_url: str):
         """Navigate to the content generation list page."""

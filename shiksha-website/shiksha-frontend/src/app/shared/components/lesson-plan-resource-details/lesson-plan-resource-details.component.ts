@@ -1,4 +1,4 @@
-import { Component, OnDestroy, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, OnDestroy, OnInit } from '@angular/core';
 import {
   FormGroup,
   FormBuilder,
@@ -10,7 +10,7 @@ import {
 } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { UtilityService } from 'src/app/core/services/utility.service';
-import { ContentGenerationService } from 'src/app/view/user/content-generation/content-generation.service';
+import { ContentGenerationService, SubtopicOutcomes } from 'src/app/view/user/content-generation/content-generation.service';
 import { DropDownConfig } from '../../interfaces/dropdown.interface';
 import { ModalService } from '../modal/modal.service';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
@@ -29,6 +29,15 @@ export interface LessonTypeConfig {
     inspectUrl: string;
   };
 }
+
+/** A sub-topic as offered in the Sub-Topic dropdown. */
+export type SubtopicOption = {
+  label: string;
+  value: string;
+  learningOutcomes: string[];
+  isAll: boolean;
+  subTopics: string[];
+};
 
 @Component({
   selector: 'app-lesson-plan-resource-details',
@@ -211,7 +220,16 @@ export class LessonPlanResourceDetailsComponent implements OnInit, OnDestroy {
 
   templateDetails:any;
 
+  readonly learningOutcomesErrorId = 'learning-outcomes-error';
+  readonly videosErrorId = 'videos-error';
+  readonly formErrorId = 'lesson-form-error';
+  // Set when a submit finds a missing value whose field is not on screen (e.g. the template
+  // dropdown, which is only rendered when there is more than one template).
+  missingFieldNotShown = false;
+
   constructor(
+    private host: ElementRef<HTMLElement>,
+    private cdr: ChangeDetectorRef,
     private fb: FormBuilder,
     public modalService: ModalService,
     private contentGenService: ContentGenerationService,
@@ -475,7 +493,7 @@ export class LessonPlanResourceDetailsComponent implements OnInit, OnDestroy {
     });
   }
 
-  setSubtopicDropdownOptions(rawOptions: any[]) {
+  setSubtopicDropdownOptions(rawOptions: SubtopicOutcomes[]) {
     const formatedOptions = this.getFormatedSubtopics(rawOptions);
     this.subtopicsDropdownOptions = formatedOptions;
     if(this.subtopicsDropdownOptions.length === 1){
@@ -484,21 +502,15 @@ export class LessonPlanResourceDetailsComponent implements OnInit, OnDestroy {
     }
   }
 
-  getFormatedSubtopics(rawOptions: any[]) {
-    let formatedObj: {
-      label: any;
-      value: any;
-      learningOutcomes: any;
-      isAll: any;
-      subTopics: any;
-    }[] = [];
+  getFormatedSubtopics(rawOptions: SubtopicOutcomes[]) {
+    let formatedObj: SubtopicOption[] = [];
     rawOptions.forEach((ele) => {
       let obj;
       if (ele.isAll) {
         obj = {
           label: 'All Sub-Topics',
           value: ele._id,
-          learningOutcomes: ele?.learningOutcomes ? ele?.learningOutcomes : '',
+          learningOutcomes: ele.learningOutcomes,
           isAll: ele.isAll,
           subTopics: ele.subTopics,
         };
@@ -507,7 +519,7 @@ export class LessonPlanResourceDetailsComponent implements OnInit, OnDestroy {
         obj = {
           label: ele.subTopics.join(' | '),
           value: ele._id,
-          learningOutcomes: ele?.learningOutcomes ? ele?.learningOutcomes : '',
+          learningOutcomes: ele.learningOutcomes,
           isAll: ele.isAll,
           subTopics: ele.subTopics,
         };
@@ -619,14 +631,16 @@ export class LessonPlanResourceDetailsComponent implements OnInit, OnDestroy {
     }
   }
 
+  get learningOutcomesMissing(): boolean {
+    return !!this.selectedSubtopic && !this.learningOutcomes?.length;
+  }
+
   on_form_submit() {
     this.submitted = true;
-    if (this.lessonForm.invalid) {
+    this.missingFieldNotShown = false;
+    if (this.lessonForm.invalid || this.learningOutcomesMissing) {
+      this.focusFirstError();
       return;
-    }
-
-    if (this.learningOutcomes?.length === 0) {
-      return
     }
 
     if (this.generateNew) {
@@ -634,6 +648,24 @@ export class LessonPlanResourceDetailsComponent implements OnInit, OnDestroy {
     } else {
       this.generatePlan();
     }
+  }
+
+  // Brings the first problem into view and focus, so a submit on a small screen is never silent.
+  // Invalid fields are found by aria-invalid, which the dropdowns and the videos radios set once
+  // submitted; only ones on screen count. If none is, a form-level message takes the focus.
+  private focusFirstError() {
+    this.cdr.detectChanges(); // render the error messages and aria-invalid first
+    const candidates = this.host.nativeElement.querySelectorAll<HTMLElement>(
+      `[aria-invalid="true"], #${this.learningOutcomesErrorId}`
+    );
+    let target = Array.from(candidates).find((el) => el.getClientRects().length > 0);
+    if (!target) {
+      this.missingFieldNotShown = true;
+      this.cdr.detectChanges();
+      target = this.host.nativeElement.querySelector<HTMLElement>(`#${this.formErrorId}`) ?? undefined;
+    }
+    target?.scrollIntoView({ block: 'center' });
+    target?.focus({ preventScroll: true });
   }
 
   generateNewPlan() {

@@ -6,6 +6,16 @@ class BasePage:
         self.spinner = page.get_by_test_id("loading-spinner")
         self.backdrop = page.locator(".cdk-overlay-backdrop")
 
+        # Mobile navigation drawer, part of the layout on every page. Found by id and test id, because
+        # the buttons' accessible names are translated.
+        self.menu_button = page.locator('[aria-controls="main-navigation"]')
+        self.nav_drawer = page.locator("#main-navigation")
+        self.nav_drawer_close_btn = page.get_by_test_id("sidebar-close-btn")
+        self.nav_drawer_first_link = self.nav_drawer.locator("a").first
+
+    def focus_is_in_nav_drawer(self) -> bool:
+        return self.page.evaluate("document.getElementById('main-navigation').contains(document.activeElement)")
+
     def wait_for_overlays(self, timeout=10000):
         """
         Waits for common UI overlays like spinners and backdrops to be hidden.

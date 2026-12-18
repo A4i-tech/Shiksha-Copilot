@@ -24,9 +24,12 @@
       &.show {
         transform: translateX(0);
       }
-      // hide sidebar
+      // hide sidebar after the slide-out. The closed drawer is also made inert at once (see
+      // sidebar.component.ts), which takes it out of the Tab order before this switch happens.
       &.hide {
         transform: translateX(-100%);
+        visibility: hidden;
+        transition: transform 0.2s ease-in-out, visibility 0s linear 0.2s;
       }
     }
   }
