@@ -8,6 +8,36 @@ import { CurationChapter } from '../../admin/content-management/content-manageme
 import { CONTENT_STATUS, LIST_TAB_BY_STATUS } from '../../admin/content-management/content-status.constants';
 import { LessonPlanTemplate } from 'src/app/shared/utility/section-content.util';
 
+/** A sub-topic from the learning-outcomes endpoints, with its outcomes reduced to text. */
+export interface SubtopicOutcomes {
+  _id: string;
+  isAll: boolean;
+  subTopics: string[];
+  learningOutcomes: string[];
+}
+
+/**
+ * The stored outcomes may be strings or objects (the bulk upload schema accepts both) and may be
+ * missing, null or ''. Only text can be listed and sent back, so objects and other values are
+ * dropped with a warning instead of being shown as "[object Object]".
+ */
+export function learningOutcomeTexts(raw: unknown): string[] {
+  if (raw === undefined || raw === null || raw === '') return [];
+  if (typeof raw === 'string') {
+    console.warn('Learning outcomes arrived as one string instead of a list; using it as one outcome.');
+    return [raw];
+  }
+  if (!Array.isArray(raw)) {
+    console.warn('Learning outcomes have an unexpected shape and were ignored:', raw);
+    return [];
+  }
+  const texts = raw.filter((item): item is string => typeof item === 'string' && item.trim() !== '');
+  if (texts.length < raw.length) {
+    console.warn(`Ignored ${raw.length - texts.length} learning outcome(s) that are not text:`, raw.filter((item) => !texts.includes(item)));
+  }
+  return texts;
+}
+
 @Injectable({
   providedIn: 'root',
 })
@@ -284,12 +314,19 @@ export class ContentGenerationService extends BaseRestService {
     );
   }
 
-  getSubtopics(body:any, type: any) {
-    if (type === 'lesson') {
-      return this.http.post(`${this.baseUrl}/master-lesson/learning-outcomes`,body);
-    } else {
-      return this.http.post(`${this.baseUrl}/resource-plan/learning-outcomes`,body);
-    }
+  getSubtopics(body:any, type: any): Observable<{ data: SubtopicOutcomes[] }> {
+    const url = type === 'lesson'
+      ? `${this.baseUrl}/master-lesson/learning-outcomes`
+      : `${this.baseUrl}/resource-plan/learning-outcomes`;
+    return this.http.post<{ data: Record<string, unknown>[] | null }>(url, body).pipe(
+      map((res) => ({
+        ...res,
+        data: (res.data ?? []).map((item) => ({
+          ...item,
+          learningOutcomes: learningOutcomeTexts(item['learningOutcomes']),
+        }) as SubtopicOutcomes),
+      }))
+    );
   }
 
   getLessonPlanDetails(planId: any, params: any) {

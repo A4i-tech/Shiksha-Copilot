@@ -1,7 +1,7 @@
 import { HttpClientTestingModule, HttpTestingController } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 
-import { ContentGenerationService } from './content-generation.service';
+import { ContentGenerationService, learningOutcomeTexts } from './content-generation.service';
 
 describe('ContentGenerationService', () => {
   let service: ContentGenerationService;
@@ -68,5 +68,34 @@ describe('ContentGenerationService', () => {
       expect(message).toContain('More than one');
       expect(message).toContain('science_1');
     });
+  });
+});
+
+describe('learningOutcomeTexts', () => {
+  beforeEach(() => spyOn(console, 'warn'));
+
+  it('keeps a list of text outcomes as it is', () => {
+    expect(learningOutcomeTexts(['Explain reflection', 'Draw ray diagrams'])).toEqual(['Explain reflection', 'Draw ray diagrams']);
+    expect(console.warn).not.toHaveBeenCalled();
+  });
+
+  it('treats missing, null and empty values as no outcomes, without a warning', () => {
+    for (const raw of [undefined, null, '', []]) expect(learningOutcomeTexts(raw)).toEqual([]);
+    expect(console.warn).not.toHaveBeenCalled();
+  });
+
+  it('keeps a single text value as one outcome, and warns about the shape', () => {
+    expect(learningOutcomeTexts('Explain reflection')).toEqual(['Explain reflection']);
+    expect(console.warn).toHaveBeenCalled();
+  });
+
+  it('drops object, blank and non-text items with a warning instead of showing [object Object]', () => {
+    expect(learningOutcomeTexts(['Explain reflection', { id: 1 }, '  ', 42])).toEqual(['Explain reflection']);
+    expect(console.warn).toHaveBeenCalled();
+  });
+
+  it('ignores a value of any other shape with a warning', () => {
+    expect(learningOutcomeTexts({ outcomes: ['x'] })).toEqual([]);
+    expect(console.warn).toHaveBeenCalled();
   });
 });

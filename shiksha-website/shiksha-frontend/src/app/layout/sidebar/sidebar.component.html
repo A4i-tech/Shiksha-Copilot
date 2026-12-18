@@ -5,7 +5,8 @@
 >
   <nav
     #drawer
-    id="main-navigation"
+    [id]="sidebarService.navId"
+    [attr.inert]="isSidebarOpen || !isMobile ? null : ''"
     class="grid sidebar p-4 top-0 bottom-0 left-0 w-[270px] bg-white fixed z-[999] lg:static h-full overflow-y-auto"
     [ngClass]="isSidebarOpen ? 'show' : 'hide'"
     aria-label="Main navigation"
@@ -16,7 +17,7 @@
         <button
           #closeButton
           type="button"
-          aria-label="Close navigation menu"
+          [attr.aria-label]="'Close navigation menu' | translate"
           data-testid="sidebar-close-btn"
           class="ml-auto block lg:hidden rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-100"
           (click)="closeSidebar($event)"

@@ -128,7 +128,7 @@
 
 					</div>
 					<!-- Outside the learning outcomes box: that box is not rendered when a sub-topic has none. -->
-					<p id="learning-outcomes-error" data-testid="learning-outcomes-error" class="form-control-error" role="alert" tabindex="-1"
+					<p [id]="learningOutcomesErrorId" data-testid="learning-outcomes-error" class="form-control-error" role="alert" tabindex="-1"
 						*ngIf="learningOutcomesMissing && !isEditable">{{ 'This sub-topic has no learning outcomes. Choose another sub-topic.' | translate }}</p>
 					<hr class="border-b-[3px] mt-7 border-shade-80">
 					<div *ngIf="getLessonType()?.type === 'plan'">
@@ -141,13 +141,17 @@
 					<fieldset>
 							<legend class="sr-only">{{'Include Videos' | translate}}</legend>
 							<div class="inline-flex space-x-1 me-5 mt-5 mb-0" *ngFor="let item of radioBtn">
-									<input type="radio" formControlName="videos" [value]="item.value" [id]="'videos-' + item.name" autocomplete="off" />
+									<input type="radio" formControlName="videos" [value]="item.value" [id]="'videos-' + item.name" autocomplete="off"
+										[attr.aria-invalid]="submitted && f['videos']?.invalid ? 'true' : null"
+										[attr.aria-describedby]="submitted && f['videos']?.errors?.['required'] ? videosErrorId : null" />
 									<label [for]="'videos-' + item.name">{{item.name | translate}}</label>
 							</div>
 					</fieldset>
 					</div>
 					
-					<small class="form-control-error" *ngIf="submitted && f['videos']?.errors?.['required']">{{'Please select if videos to include' | translate}}.</small>
+					<small class="form-control-error" [id]="videosErrorId" *ngIf="submitted && f['videos']?.errors?.['required']">{{'Please select if videos to include' | translate}}.</small>
+					<p [id]="formErrorId" data-testid="lesson-form-error" class="form-control-error" role="alert" tabindex="-1"
+						*ngIf="missingFieldNotShown">{{ 'Some required details are missing.' | translate }}</p>
 					<div>
 							<button [hasPermission]="[getLessonType()?.type === 'plan' ? 'lesson-plan.generate' : 'lesson-resource.generate']" [disabled]="isEditable || (submitBtnTxt === 'Regenerate Lesson Plan' && regenerationLimitReached)" type="submit"  class="btn-primary mt-4  text-sm md:text-lg  py-2 px-3 md:py-3 md:px-4">
 									{{submitBtnTxt | translate}}

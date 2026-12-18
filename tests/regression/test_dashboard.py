@@ -152,3 +152,50 @@ def test_hamburger_menu_still_works_on_mobile(dashboard, logged_in_page, step):
         nav.locator("a[href$='/schedule']").first.click()
         expect(logged_in_page).to_have_url(re.compile(r"#/schedule(?:[/?]|$)"))
         expect(hamburger).to_have_attribute("aria-expanded", "false")
+
+
+def test_drawer_keyboard_focus_on_mobile(logged_in_page, step):
+    """Regression (issue #786). Uses the real keyboard: synthetic key events do not activate buttons."""
+    from playwright.sync_api import expect
+
+    page = logged_in_page
+    page.set_viewport_size({"width": 360, "height": 780})
+    dashboard = DashboardPage(page)
+    dashboard.load(BASE_URL)
+    menu, close = dashboard.menu_button, dashboard.nav_drawer_close_btn
+
+    with step("Enter on the menu button opens the drawer and focuses its close button"):
+        expect(close).to_be_hidden()
+        menu.focus()
+        page.keyboard.press("Enter")
+        expect(menu).to_have_attribute("aria-expanded", "true")
+        expect(close).to_be_focused()
+
+    with step("Tab and Shift+Tab move within the drawer"):
+        expect(dashboard.nav_drawer_first_link).to_be_visible()  # the links fade in a frame after the drawer
+        page.keyboard.press("Tab")
+        assert dashboard.focus_is_in_nav_drawer(), "Tab from the close button did not reach the drawer's links"
+        page.keyboard.press("Shift+Tab")
+        expect(close).to_be_focused()
+
+    with step("Enter on the close button closes the drawer and returns focus to the menu button"):
+        page.keyboard.press("Enter")
+        expect(menu).to_be_focused()
+        expect(menu).to_have_attribute("aria-expanded", "false")
+
+    with step("Shift+Tab right after closing does not reach the closing drawer"):
+        page.keyboard.press("Shift+Tab")  # the drawer comes before the menu button in page order
+        assert not dashboard.focus_is_in_nav_drawer(), "Shift+Tab reached a link in the closed drawer"
+
+    with step("Space opens and closes the drawer too"):
+        menu.focus()
+        page.keyboard.press("Space")
+        expect(close).to_be_focused()
+        page.keyboard.press("Space")
+        expect(menu).to_be_focused()
+
+    with step("Tab after closing does not reach the closed drawer"):
+        for _ in range(3):
+            page.keyboard.press("Tab")
+            assert not dashboard.focus_is_in_nav_drawer(), "Tab reached a link in the closed drawer"
+        expect(dashboard.nav_drawer).to_be_hidden()

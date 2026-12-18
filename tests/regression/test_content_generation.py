@@ -105,3 +105,35 @@ def test_cg_documents_tab(content_gen, logged_in_page, step):
         assert has_downloads or has_warning, (
             "Documents tab should show either download buttons or a warning message"
         )
+
+
+def test_lesson_plan_incomplete_submit_focuses_first_problem_on_mobile(logged_in_page, step):
+    """Regression (issue #786). Which field comes first depends on the teacher's classes, and no
+    message text is read, so the test holds for any account and app language."""
+    page = logged_in_page
+    page.set_viewport_size({"width": 360, "height": 800})
+    content_gen = ContentGenerationPage(page)
+
+    with step("Open the Lesson Plan form"):
+        content_gen.navigate_to_lesson_plan_form(BASE_URL)
+
+    with step("Submit with the chapter and sub-topic still empty"):
+        expect(content_gen.lesson_form_submit_btn).to_be_enabled()
+        content_gen.lesson_form_submit_btn.click()
+
+    focused = page.locator(":focus")
+    with step("Focus moved to an invalid field that is in view"):
+        expect(focused).to_have_attribute("aria-invalid", "true")
+        expect(focused).to_be_in_viewport()
+
+    with step("It is the first of several invalid fields"):
+        order = content_gen.invalid_field_order()
+        assert order["focusedIndex"] == 0, order
+        assert order["count"] >= 2, order
+
+    with step("The field is labelled, and its error message is shown and linked to it"):
+        expect(page.locator(f"label[for='{focused.get_attribute('id')}']")).to_have_count(1)
+        error_id = focused.get_attribute("aria-describedby")
+        assert error_id, "focused field has no aria-describedby"
+        expect(page.locator(f"#{error_id}")).to_be_visible()
+        expect(page.locator(f"#{error_id}")).not_to_have_text("")

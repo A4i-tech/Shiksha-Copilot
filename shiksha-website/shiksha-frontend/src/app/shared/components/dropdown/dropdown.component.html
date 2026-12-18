@@ -41,7 +41,5 @@
       </label>
     </ng-template>
   </ng-select>
-  <small class="form-control-error" [id]="inputId + '-error'" *ngIf="submitted && control.invalid">
-    <ng-container *ngIf="control.errors?.['required']">{{ labelText | translate }} {{ 'is required' | translate }}</ng-container>
-  </small>
+  <small class="form-control-error" [id]="errorId" *ngIf="showError">{{ labelText | translate }} {{ 'is required' | translate }}</small>
 </div>

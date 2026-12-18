@@ -3,10 +3,10 @@
 .select-wrapper {
   position: relative;
   ::ng-deep
-    .ng-select.ng-select-focused:not(.ng-select-opened)
+    .ng-select.ng-select-focused
     > .ng-select-container {
-    // Visible focus (WCAG 2.4.7), also when focus is moved here by code, e.g. to the first invalid field.
-    // #1565C0 on white is 5.7:1, above the 3:1 needed for a focus indicator.
+    // Visible focus (WCAG 2.4.7), open or closed, also when focus is moved here by code, e.g. to the
+    // first invalid field. --primary-100 on white is above the 3:1 needed for a focus indicator.
     box-shadow: 0 0 0 2px var(--primary-100);
     border: 1px solid var(--primary-100);
   }
