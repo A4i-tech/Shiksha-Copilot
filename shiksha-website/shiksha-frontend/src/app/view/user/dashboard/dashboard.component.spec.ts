@@ -13,6 +13,7 @@ import { RouterLink } from '@angular/router';
 
 import { DashboardComponent } from './dashboard.component';
 import { UtilityService } from 'src/app/core/services/utility.service';
+import { GenerationTileComponent } from 'src/app/shared/components/generation-tile/generation-tile.component';
 
 const ALL_GENERATION_PERMISSIONS = [
   'content.view',
@@ -46,7 +47,7 @@ describe('DashboardComponent', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      imports: [MatSnackBarModule, NgIdleModule.forRoot(), TranslateModule.forRoot(), RouterTestingModule, ToastrModule.forRoot(), HttpClientTestingModule],
+      imports: [MatSnackBarModule, NgIdleModule.forRoot(), TranslateModule.forRoot(), RouterTestingModule, ToastrModule.forRoot(), HttpClientTestingModule, GenerationTileComponent],
       declarations: [DashboardComponent],
       providers: [DatePipe],
       schemas: [NO_ERRORS_SCHEMA, CUSTOM_ELEMENTS_SCHEMA]

@@ -255,10 +255,8 @@
   "End Time between 7AM to 6PM": "ಮುಕ್ತಾಯ ಸಮಯ ಬೆಳಿಗ್ಗೆ 7 ರಿಂದ ಸಂಜೆ 6 ರವರೆಗೆ",
   "End Time greater than start": "ಮುಕ್ತಾಯ ಸಮಯವು ಪ್ರಾರಂಭಕ್ಕಿಂತ ಹೆಚ್ಚಾಗಿದೆ",
   "Select Subject": "ವಿಷಯ ಆಯ್ಕೆಮಾಡಿ",
-  "Create Engaging Lesson Content to boost classroom engagement and improve student learning experiences": "ತರಗತಿಯಲ್ಲಿ ವಿದ್ಯಾರ್ಥಿಗಳನ್ನು ಹೆಚ್ಚು ತೊಡಗಿಸಲು ಮತ್ತು ಅವರ ಕಲಿಕೆಯ ಅನುಭವಗಳನ್ನು  ಉತ್ತಮಗೊಳಿಸಲು ಆಕರ್ಷಕ ಪಾಠ ಯೋಜನೆಯನ್ನು ರಚಿಸಿ",
   "to boost classroom engagement and improve student learning experiences": "ತರಗತಿಯ ನಿಶ್ಚಿತಾರ್ಥವನ್ನು ಹೆಚ್ಚಿಸಲು ಮತ್ತು ವಿದ್ಯಾರ್ಥಿಗಳ ಕಲಿಕೆಯ ಅನುಭವಗಳನ್ನು ಸುಧಾರಿಸಲು",
   "Provides Lesson Plan for effective lesson delivery": "ಪರಿಣಾಮಕಾರಿ ಪಾಠ ವಿತರಣೆಗಾಗಿ ಪಾಠ ಯೋಜನೆಯನ್ನು ಒದಗಿಸುತ್ತದೆ",
-  "Provides Resources that include Activities, Real-world scenarios, and Questions tailored to meet your classroom needs": "ನಿಮ್ಮ ತರಗತಿಯ ಅಗತ್ಯಗಳನ್ನು ಪೂರೈಸಲು ಚಟುವಟಿಕೆಗಳು, ನೈಜ-ಪ್ರಪಂಚದ ಸನ್ನಿವೇಶಗಳು ಮತ್ತು ಪ್ರಶ್ನೆಗಳನ್ನು ಒಳಗೊಂಡಿರುವ ಸಂಪನ್ಮೂಲಗಳನ್ನು ಒದಗಿಸುತ್ತದೆ",
   "Select Chapter": "ಅಧ್ಯಾಯವನ್ನು ಆಯ್ಕೆಮಾಡಿ",
   "Select Subtopic": "ಉಪವಿಷಯವನ್ನು ಆಯ್ಕೆಮಾಡಿ",
   "Delete Schedule": "ವೇಳಾಪಟ್ಟಿಯನ್ನು ಅಳಿಸಿ",
@@ -1041,5 +1039,14 @@
   "Resource plan": "ಸಂಪನ್ಮೂಲ ಯೋಜನೆ",
   "New chapter name": "ಹೊಸ ಅಧ್ಯಾಯದ ಹೆಸರು",
   "Only if the chapter is not in the list": "ಅಧ್ಯಾಯ ಪಟ್ಟಿಯಲ್ಲಿ ಇಲ್ಲದಿದ್ದರೆ ಮಾತ್ರ",
-  "Pick a chapter, or type a name to create it. Board, medium, class and subject are needed to create it.": "ಅಧ್ಯಾಯವನ್ನು ಆಯ್ಕೆಮಾಡಿ, ಅಥವಾ ರಚಿಸಲು ಹೆಸರನ್ನು ಟೈಪ್ ಮಾಡಿ. ರಚಿಸಲು ಬೋರ್ಡ್, ಮಾಧ್ಯಮ, ತರಗತಿ ಮತ್ತು ವಿಷಯ ಅಗತ್ಯ."
+  "Pick a chapter, or type a name to create it. Board, medium, class and subject are needed to create it.": "ಅಧ್ಯಾಯವನ್ನು ಆಯ್ಕೆಮಾಡಿ, ಅಥವಾ ರಚಿಸಲು ಹೆಸರನ್ನು ಟೈಪ್ ಮಾಡಿ. ರಚಿಸಲು ಬೋರ್ಡ್, ಮಾಧ್ಯಮ, ತರಗತಿ ಮತ್ತು ವಿಷಯ ಅಗತ್ಯ.",
+  "Generate New Content": "ಹೊಸ ವಿಷಯವನ್ನು ರಚಿಸಿ",
+  "Generate New Lesson Plan": "ಹೊಸ ಪಾಠ ಯೋಜನೆಯನ್ನು ರಚಿಸಿ",
+  "Write the period plan for an assigned chapter": "ನಿಯೋಜಿತ ಅಧ್ಯಾಯಕ್ಕಾಗಿ ಪಿರಿಯಡ್ ಯೋಜನೆಯನ್ನು ಬರೆಯಿರಿ",
+  "includes activities, examples, extra questions": "ಚಟುವಟಿಕೆಗಳು, ಉದಾಹರಣೆಗಳು, ಹೆಚ್ಚುವರಿ ಪ್ರಶ್ನೆಗಳನ್ನು ಒಳಗೊಂಡಿದೆ",
+  "what to teach in one class": "ಒಂದು ತರಗತಿಯಲ್ಲಿ ಏನು ಕಲಿಸಬೇಕು",
+  "classroom-ready slides with images": "ಚಿತ್ರಗಳೊಂದಿಗೆ ತರಗತಿಗೆ ಸಿದ್ಧವಾದ ಸ್ಲೈಡ್‌ಗಳು",
+  "You can create {{count}} types of content:": "ನೀವು {{count}} ರೀತಿಯ ವಿಷಯವನ್ನು ರಚಿಸಬಹುದು:",
+  "You can create 1 type of content:": "ನೀವು 1 ರೀತಿಯ ವಿಷಯವನ್ನು ರಚಿಸಬಹುದು:",
+  "Presentation": "ಪ್ರೆಸೆಂಟೇಶನ್"
 }
