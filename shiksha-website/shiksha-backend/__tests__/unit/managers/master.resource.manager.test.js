@@ -97,8 +97,84 @@ describe("MasterResourceManager", () => {
       expect(result.data.rows[0].errors.join(" ")).toMatch(/matches no active chapter/);
       expect(MasterResource.insertMany).not.toHaveBeenCalled();
     });
+
+    describe("a row that names a chapter nobody has", () => {
+      const row = { ...validResource, chapterId: undefined, chapterName: "Geometry", board: "CBSE", medium: "English", class: 10, subject: "Mathematics", subTopics: ["Triangles"] };
+
+      beforeEach(() => {
+        const MasterSubject = require("../../../models/master.subject.model");
+        const created = { _id: "507f1f77bcf86cd799439099", board: "CBSE", medium: "English", standard: 10, topics: "Geometry" };
+        jest.spyOn(MasterSubject, "find").mockReturnValue({
+          lean: jest.fn().mockResolvedValue([{ _id: "507f1f77bcf86cd799439055", subjectName: "Mathematics", boards: ["CBSE"] }]),
+        });
+        Chapter.find.mockReturnValue({
+          lean: jest.fn().mockResolvedValue([]),
+          select: jest.fn().mockReturnValue({ lean: jest.fn().mockResolvedValue([created]) }),
+        });
+        jest.spyOn(Chapter, "create").mockResolvedValue(created);
+      });
+
+      it("creates the chapter on the admin path and saves the resource under it", async () => {
+        const result = await manager.bulkUpload([row], false, "u1", true);
+
+        expect(Chapter.create).toHaveBeenCalledWith(expect.objectContaining({ topics: "Geometry", status: "draft" }));
+        expect(result.data.invalid).toBe(0);
+        expect(MasterResource.insertMany).toHaveBeenCalledWith(
+          [expect.objectContaining({ chapterId: "507f1f77bcf86cd799439099" })],
+          { ordered: true }
+        );
+      });
+
+      it("rejects the row on the curator path, which never sets the flag", async () => {
+        const result = await manager.bulkUpload([row], false, "u1");
+
+        expect(Chapter.create).not.toHaveBeenCalled();
+        expect(result.data.rows[0].errors.join(" ")).toMatch(/matches no active chapter/);
+        expect(result.data.invalid).toBe(1);
+        expect(MasterResource.insertMany).not.toHaveBeenCalled();
+      });
+    });
   });
 
+
+  describe("approve", () => {
+    const mockDraft = (chapter) => {
+      jest.spyOn(require("../../../models/master.resource.model"), "findById").mockReturnValue({
+        lean: jest.fn().mockResolvedValue({ chapterId: "c1", status: "draft" }),
+      });
+      jest.spyOn(require("../../../models/chapter.model"), "findById").mockReturnValue({
+        lean: jest.fn().mockResolvedValue(chapter),
+      });
+    };
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it("refuses to approve a draft resource whose chapter is still a draft", async () => {
+      mockDraft({ isDeleted: true, status: "draft" });
+      manager.dao.Model = { findOneAndUpdate: jest.fn() };
+
+      const result = await manager.approve({ params: { id: "r1" } });
+
+      expect(result.message).toMatch(/Approve the chapter first/);
+      expect(manager.dao.Model.findOneAndUpdate).not.toHaveBeenCalled();
+    });
+
+    it("approves from draft or under review", async () => {
+      mockDraft({ isDeleted: false });
+      manager.dao.Model = { findOneAndUpdate: jest.fn().mockResolvedValue({ _id: "r1", status: "approved" }) };
+
+      const result = await manager.approve({ params: { id: "r1" } });
+
+      expect(result.success).toBe(true);
+      expect(manager.dao.Model.findOneAndUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({ status: { $in: ["draft", "under_review"] } }),
+        expect.anything(),
+        expect.anything()
+      );
+    });
+  });
 
   describe("uploadMasterResources", () => {
     let LessonPlanTemplate;

@@ -6,6 +6,8 @@ const TeacherLessonPlanController = require("../controllers/teacher.lesson.plan.
 const { isAuthenticated, requirePermission } = require("../middlewares/auth.js");
 const {
 	validateTeacherLessonPlan,
+	validateWebhook,
+	validateRegenerate,
 	retrySchema,
 } = require("../validations/teacher.lesson.plan.validation.js");
 const validateRequest = require("../validations/common.validation.js");
@@ -58,6 +60,7 @@ router.post(
     "/teacher-lesson-plan/regenerate",
     isAuthenticated,
     requirePermission("lesson-plan.ai-enhance"),
+    validateRegenerate,
     asyncMiddleware(
         teacherLessonPlanController.regenerateContent.bind(
             teacherLessonPlanController
@@ -102,6 +105,7 @@ router.post(
 router.post(
     "/teacher-lesson-plan/webhook",
     verifyWebhookSignature,
+    validateWebhook,
     asyncMiddleware(
         teacherLessonPlanController.handleWebhook.bind(
             teacherLessonPlanController

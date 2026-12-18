@@ -1560,5 +1560,8 @@
   "{{singular}} sent back to draft": "{{singular}} sent back to draft",
   "{{singular}} added successfully": "{{singular}} added successfully",
   "{{singular}} updated successfully": "{{singular}} updated successfully",
-  "Resource plan": "Resource plan"
+  "Resource plan": "Resource plan",
+  "New chapter name": "New chapter name",
+  "Only if the chapter is not in the list": "Only if the chapter is not in the list",
+  "Pick a chapter, or type a name to create it. Board, medium, class and subject are needed to create it.": "Pick a chapter, or type a name to create it. Board, medium, class and subject are needed to create it."
 }

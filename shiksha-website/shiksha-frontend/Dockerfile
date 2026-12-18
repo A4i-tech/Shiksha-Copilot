@@ -5,6 +5,7 @@ WORKDIR /app
 
 # Runtime config (BACKEND_URL etc.) is injected by the deployment target, not a build-arg.
 ARG BUILD_CONFIGURATION=development
+ARG SHIKSHA_COPILOT_BUILD
 
 COPY package*.json ./
 RUN npm ci
