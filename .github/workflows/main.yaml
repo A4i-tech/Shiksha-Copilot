@@ -139,7 +139,7 @@ jobs:
     name: Regression Tests
     needs: [ci-frontend]
     if: false # disabled, tracked in A4i-tech/.github#780
-    runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -172,7 +172,7 @@ jobs:
     concurrency:
       group: integration-backend
       cancel-in-progress: false
-    runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - name: Run backend E2E tests against staging
@@ -189,7 +189,7 @@ jobs:
     name: Performance Tests
     needs: [ci-frontend]
     if: false # disabled, tracked in A4i-tech/.github#780
-    runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
