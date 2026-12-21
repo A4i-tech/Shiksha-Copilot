@@ -245,6 +245,7 @@ jobs:
           host="${host%%/*}"
           sed "s/STAGING_HOST/$host/g" tests/accessibility/nginx.conf > "$RUNNER_TEMP/nginx.conf"
           printf 'window.env = { apiUrl: "/api", turnstileSiteKey: "%s" };\n' "$TURNSTILE_SITE_KEY" > "$RUNNER_TEMP/env.js"
+          docker rm -f a11y-fe >/dev/null 2>&1 || true
           docker run -d --name a11y-fe -p 8000:8000 \
             -v "$RUNNER_TEMP/nginx.conf:/etc/nginx/nginx.conf:ro" \
             -v "$RUNNER_TEMP/env.js:/srv/assets/env.js:ro" \
@@ -281,9 +282,14 @@ jobs:
           TEST_ADMIN_OTP: ${{ secrets.TEST_ADMIN_OTP }}
         run: node tests/accessibility/run-accessibility.js
 
+      - name: Remove frontend container
+        if: always()
+        run: docker rm -f a11y-fe || true
+
       - name: Upload accessibility report
         id: report
         if: ${{ !cancelled() }}
+        continue-on-error: ${{ runner.environment == 'self-hosted' }}
         uses: actions/upload-artifact@v4
         with:
           name: accessibility-report

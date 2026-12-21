@@ -26,6 +26,7 @@ jobs:
       - name: Gitleaks canary self-test
         run: |
           mkdir -p /tmp/canary
+          trap 'rm -rf /tmp/canary' EXIT
           CANARY_TOKEN="ghp_$(openssl rand -hex 20 | cut -c1-36)"
           echo "GITHUB_TOKEN=${CANARY_TOKEN}" > /tmp/canary/canary.env
           status=0

@@ -149,6 +149,7 @@ jobs:
 
       - name: Upload coverage reports
         if: always()
+        continue-on-error: ${{ runner.environment == 'self-hosted' }}
         uses: actions/upload-artifact@v4
         with:
           name: coverage-shiksha-api-app-service
@@ -182,7 +183,7 @@ jobs:
     if: github.ref == 'refs/heads/a4i/main' || github.ref == 'refs/heads/a4i/staging'
     outputs:
       digest: ${{ steps.push.outputs.digest }}
-      tag: ${{ needs.build-test.outputs.image_tag }}
+      tag: ${{ needs.build-test.outputs.image_tag_primary }}
     steps:
       - name: Checkout repo
         uses: actions/checkout@v4

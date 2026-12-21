@@ -85,6 +85,7 @@ jobs:
           set -euo pipefail
           # Image must NOT ship assets/env.js; the deployment target mounts/writes it.
           CID=$(docker run -d -p 18080:8000 shiksha-frontend-local)
+          trap 'docker rm -f "$CID" >/dev/null 2>&1' EXIT
           for i in $(seq 1 10); do
             if curl -fsS http://localhost:18080/ -o /tmp/index.html; then break; fi
             [ "$i" -eq 10 ] && { echo "::error::container never came up"; docker logs "$CID"; exit 1; }
@@ -104,6 +105,7 @@ jobs:
 
       - name: Upload image artifact
         if: github.event_name == 'pull_request'
+        continue-on-error: ${{ runner.environment == 'self-hosted' }}
         uses: actions/upload-artifact@v4
         with:
           name: frontend-image
