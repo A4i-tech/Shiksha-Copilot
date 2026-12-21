@@ -5,6 +5,7 @@ jest.mock("../../../dao/metadata.dao.js", () => ({}));
 jest.mock("../../../middlewares/auth.js", () => ({
   isAuthenticated: (req, res, next) => next(),
   requirePermission: () => (req, res, next) => next(),
+  requireUnscopedPermission: () => (req, res, next) => next(),
 }));
 
 const analyticsRoutes = require("../../../routes/analytics.routes.js");
