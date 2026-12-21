@@ -168,8 +168,9 @@ steps:
       required: [records, answers]
     assertions:
     - expr: |-
-        ([ $item.items[].metadata.page ] | max) as $last_page
-        | .answers.page_begin <= $last_page
+        (${.config.page_offset}) as $offset
+        | ([ $item.items[].metadata.page ] | max) as $last_page
+        | ($offset + .answers.page_begin) <= $last_page
       feedback: The answer-section page must exist within this PDF. Re-read the explicit CONTENTS table and do not invent page numbers.
     - expr: |-
         .answers.page_begin as $answer_start
@@ -494,7 +495,7 @@ steps:
               }
           ]
         }
-    path: .metadata.questions
+      | {metadata: ($doc.metadata + {questions: .}), items: $doc.items}
 - agent: extract
   description: Model each question chunk from questions.pdf and chapter-routed answers.pdf chunks
   config:
@@ -689,6 +690,7 @@ steps:
       | ([$answer_chunks[].id]) as $answer_ids
       | {
           chunk_id: $chunk.id,
+          metadata: $chunk.metadata,
           questions: $questions,
           inputs: ([$chunk.id] + [$answer_chunks[].id]),
           modelSchema: {
@@ -827,4 +829,4 @@ steps:
               questions: $questions
             }
         ]
-    path: .metadata.shiksha
+      | {metadata: ($doc.metadata + {shiksha: .}), items: $doc.items}
