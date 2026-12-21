@@ -31,6 +31,7 @@ COPY shiksha-api/app-service ./shiksha-api/app-service
 FROM python:3.11.9-slim
 
 ENV PYTHONUNBUFFERED=1 \
+    MALLOC_ARENA_MAX=2 \
     PATH="/src/shiksha-api/app-service/.venv/bin:$PATH"
 
 RUN apt-get update && apt-get install -y --no-install-recommends \

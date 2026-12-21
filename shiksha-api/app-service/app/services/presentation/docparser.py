@@ -1,4 +1,6 @@
 import asyncio
+import ctypes
+import gc
 import io
 import json, logging, pathlib
 from typing import IO, Any, Iterator
@@ -62,10 +64,27 @@ def _page_figures(doc: pymupdf.Document, page: pymupdf.Page) -> Iterator[tuple[i
     return page, result
 
 
-def _extract_figures(data: bytes) -> list[tuple[str, bytes]]:
+PAGES_PER_BATCH = 10
+MAX_FIGURES = 200
+
+
+def _page_count(data: bytes) -> int:
+    with pymupdf.open(stream=data) as doc:
+        return doc.page_count
+
+
+def _release_memory():
+    gc.collect()
+    try:
+        ctypes.CDLL("libc.so.6").malloc_trim(0)
+    except (OSError, AttributeError):
+        pass
+
+
+def _extract_figures(data: bytes, start: int, stop: int) -> list[tuple[str, bytes]]:
     figures = []
     with pymupdf.open(stream=data) as doc:
-        for page in doc.pages():
+        for page in doc.pages(start, stop):
             page_text = None
             for w, h, ext, content in _page_figures(doc, page):
                 if w < 180 or h < 120:
@@ -82,10 +101,9 @@ def _to_png(content: bytes) -> bytes:
     return data.getvalue()
 
 
-async def _actually_read_figures(storage: Storage, textbook: AsyncBufferedReader, out_dir: str, caption_concurrency: int) -> list[FigureInfo]:
+async def _actually_read_figures(storage: Storage, textbook: AsyncBufferedReader, out_dir: str, caption_concurrency: int, max_figures: int = MAX_FIGURES) -> list[FigureInfo]:
     logger = logging.getLogger(__name__)
     sem = asyncio.Semaphore(caption_concurrency)
-    tasks: list[asyncio.Task[FigureInfo | None]] = []
 
     async def proc(page_text: str, figure_name: str, content: bytes):
         storage_path = storage.path(out_dir, figure_name)
@@ -96,17 +114,32 @@ async def _actually_read_figures(storage: Storage, textbook: AsyncBufferedReader
         return await _caption(data, figure_name, page_text, sem)
 
     await textbook.seek(0)
+    pdf = await textbook.read()
     try:
-        raw_figures = await asyncio.to_thread(_extract_figures, await textbook.read())
+        total_pages = await asyncio.to_thread(_page_count, pdf)
     except pymupdf.FileDataError:
         return []
 
-    for page_text, content in raw_figures:
-        tasks.append(asyncio.create_task(proc(page_text, '%d.png' % zlib.crc32(content), content)))
+    figures: list[FigureInfo] = []
+    seen: set[str] = set()
+    for start in range(0, total_pages, PAGES_PER_BATCH):
+        if len(seen) >= max_figures:
+            break
+        raw_figures = await asyncio.to_thread(_extract_figures, pdf, start, start + PAGES_PER_BATCH)
+        tasks: list[asyncio.Task[FigureInfo | None]] = []
+        for page_text, content in raw_figures:
+            name = '%d.png' % zlib.crc32(content)
+            if name in seen or len(seen) >= max_figures:
+                continue
+            seen.add(name)
+            tasks.append(asyncio.create_task(proc(page_text, name, content)))
+        del raw_figures
+        figures.extend(f for f in await asyncio.gather(*tasks) if f is not None)
 
-    logger.info("Captioning %d figures", len(tasks))
-    figures = await asyncio.gather(*tasks)
-    return [f for f in figures if f is not None]
+    logger.info("Captioned %d figures (%d pages)", len(seen), total_pages)
+    del pdf
+    _release_memory()
+    return figures
 
 
 async def read_figures(storage: Storage, textbook: AsyncBufferedReader, out_dir: str, caption_concurrency: int = 5) -> list[FigureInfo]:
