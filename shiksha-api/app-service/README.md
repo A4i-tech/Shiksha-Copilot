@@ -23,7 +23,7 @@ app-service/
 │   │   ├── rag_adapters.py       # RAG adapter implementations
 │   │   └── rag_adapter_cache.py  # LRU cache for RAG adapters
 │   └── utils/           # Utility functions
-│       ├── blob_store.py    # Azure Blob Storage utilities
+│       ├── blob_store.py    # Blob storage utilities (Azure or S3)
 │       ├── logger.py        # Logging utilities
 │       └── prompt_template.py   # Prompt template handling
 ├── prompts/             # Prompt templates
@@ -91,6 +91,14 @@ AZURE_BING_GROUNDING_CONNECTION_ID=your_bing_connection_id
 BLOB_STORE_CONNECTION_STRING=your_azure_storage_connection_string
 BLOB_STORE_URL=https://yourstorageaccount.blob.core.windows.net/
 
+# Blob backend: azure (default) or s3 (exact lower case)
+STORAGE_BACKEND=azure
+# Required when STORAGE_BACKEND=s3 (MinIO, CubeFS, RustFS, AWS S3, Ceph)
+S3_ENDPOINT_URL=http://localhost:9000
+S3_ACCESS_KEY_ID=your_access_key
+S3_SECRET_ACCESS_KEY=your_secret_key
+S3_REGION=us-east-1
+
 # Qdrant Configuration (Optional - for QdrantRagOpsAdapter)
 QDRANT_URL=http://localhost:6333
 QDRANT_API_KEY=your_qdrant_api_key
@@ -104,6 +112,11 @@ QDRANT_API_KEY=your_qdrant_api_key
 - `AZURE_OPENAI_EMBED_MODEL`: Embedding model deployment name
 - `AZURE_PROJECT_ENDPOINT`: Azure AI Foundry project endpoint URL
 - `BLOB_STORE_CONNECTION_STRING`: Azure Storage connection string (for RAG index files)
+- `STORAGE_BACKEND`: `azure` (default) or `s3`. Any other value stops start-up.
+- `S3_ENDPOINT_URL`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`: required when `STORAGE_BACKEND=s3`. An empty value counts as unset. Start-up names every missing setting.
+- `S3_REGION`: S3 region. The default is `us-east-1`.
+
+**Blob containers and buckets:** The app does not create them. Ops must create each container (Azure) or bucket (S3) that a RAG `index_path` names. The first path segment of `index_path` is the container or bucket name. The S3 backend uses the same name as the bucket.
 
 **Optional Environment Variables:**
 

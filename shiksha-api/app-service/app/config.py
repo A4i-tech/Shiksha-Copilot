@@ -3,7 +3,7 @@ from string import Template
 from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
-from pydantic import AliasChoices, Field, PositiveInt, field_validator
+from pydantic import AliasChoices, Field, PositiveInt, field_validator, model_validator
 from pydantic_ai import Agent, InstrumentationSettings
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from typing import Any, Literal, Optional
@@ -83,6 +83,11 @@ class Settings(BaseSettings):
     # Blob Store Configuration
     blob_store_connection_string: Optional[str] = None
     blob_store_url: Optional[str] = None
+    storage_backend: str = "azure"
+    s3_endpoint_url: Optional[str] = None
+    s3_access_key_id: Optional[str] = None
+    s3_secret_access_key: Optional[str] = None
+    s3_region: str = "us-east-1"
 
     qdrant_url: Optional[str] = None
     qdrant_api_key: Optional[str] = None
@@ -121,6 +126,31 @@ class Settings(BaseSettings):
 
     # Commons
     youtube_api_key: str | None = None
+
+    @field_validator("s3_endpoint_url", "s3_access_key_id", "s3_secret_access_key", mode="before")
+    @classmethod
+    def _empty_to_none(cls, value):
+        return value or None
+
+    @model_validator(mode="after")
+    def _check_storage_backend(self):
+        if self.storage_backend not in ("azure", "s3"):
+            raise ValueError(
+                f"STORAGE_BACKEND={self.storage_backend!r} is not valid. Allowed values: 'azure', 's3'. "
+                "Set STORAGE_BACKEND to one of them (lower case) or remove it to use 'azure', then restart."
+            )
+        if self.storage_backend == "s3":
+            required = {
+                "S3_ENDPOINT_URL": self.s3_endpoint_url,
+                "S3_ACCESS_KEY_ID": self.s3_access_key_id,
+                "S3_SECRET_ACCESS_KEY": self.s3_secret_access_key,
+            }
+            missing = [name for name, value in required.items() if not value]
+            if missing:
+                raise ValueError(
+                    f"STORAGE_BACKEND=s3 needs these settings: {', '.join(missing)}. Set them and restart."
+                )
+        return self
 
 
 load_dotenv()
