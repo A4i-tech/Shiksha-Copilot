@@ -1,5 +1,6 @@
 import { Component, OnDestroy, OnInit } from '@angular/core';
-import { Router } from '@angular/router';
+import { NavigationError, Router } from '@angular/router';
+import { Subscription } from 'rxjs';
 
 import { SignInService } from './auth/sign-in.service';
 import { UtilityService } from './core/services/utility.service';
@@ -8,6 +9,10 @@ import { IdleService } from './shared/services/idle.service';
 import { UmamiService } from './shared/services/umami.service';
 import { UmamiUserSchema } from './shared/interfaces/umami.interface';
 import { IDLE_START_THRESHOLD, IDLE_WARNING_THRESHOLD, SESSION_VERSION } from './shared/utility/constant.util';
+
+const CHUNK_ERROR_MESSAGE = 'This page could not load. Check your internet connection, then refresh the page.';
+const CHUNK_ERROR_PATTERN = /Loading chunk|Failed to fetch dynamically imported module|Importing a module script failed/;
+const CHUNK_RELOAD_KEY = 'chunk-reload-build';
 
 @Component({
   selector: 'app-root',
@@ -21,7 +26,9 @@ export class AppComponent implements OnInit, OnDestroy {
   idleTime = Math.round((IDLE_WARNING_THRESHOLD + IDLE_START_THRESHOLD) / 60);
 
   private clipboardObserver: MutationObserver | null = null;
+  private routerEvents?: Subscription;
   private handleBeforeUnload = () => this.idleService.stopWatching();
+  private handleUnhandledRejection = (event: PromiseRejectionEvent) => this.recoverFromChunkError(event.reason);
 
   constructor(
     private authService: SignInService,
@@ -69,9 +76,45 @@ export class AppComponent implements OnInit, OnDestroy {
       });
     }
 
+    this.routerEvents = this.router.events.subscribe((event) => {
+      if (event instanceof NavigationError) this.recoverFromChunkError(event.error, event.url);
+    });
+
     window.addEventListener('beforeunload', this.handleBeforeUnload);
+    window.addEventListener('unhandledrejection', this.handleUnhandledRejection);
 
     this.umamiService.loadTracker();
+  }
+
+  private async recoverFromChunkError(error: Error, url?: string): Promise<void> {
+    if (!CHUNK_ERROR_PATTERN.test(error.message)) return;
+    const build = await this.fetchBuild();
+    if (!build) {
+      this.utilityService.showError(CHUNK_ERROR_MESSAGE);
+      return;
+    }
+    if (sessionStorage.getItem(CHUNK_RELOAD_KEY) !== build) {
+      sessionStorage.setItem(CHUNK_RELOAD_KEY, build);
+      this.reloadPage(url);
+      return;
+    }
+    this.utilityService.showError(CHUNK_ERROR_MESSAGE);
+    if (url && url !== '/') this.router.navigateByUrl('/');
+  }
+
+  private reloadPage(url?: string): void {
+    if (url) history.replaceState(null, '', `#${url}`);
+    location.reload();
+  }
+
+  private async fetchBuild(): Promise<string | null> {
+    try {
+      const response = await fetch('health.json', { cache: 'no-store' });
+      return ((await response.json()) as { build: string }).build;
+    } catch (error) {
+      console.warn('Chunk recovery: health check failed.', error);
+      return null;
+    }
   }
 
   skipToMainContent(event: Event): void {
@@ -91,6 +134,8 @@ export class AppComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.clipboardObserver?.disconnect();
+    this.routerEvents?.unsubscribe();
     window.removeEventListener('beforeunload', this.handleBeforeUnload);
+    window.removeEventListener('unhandledrejection', this.handleUnhandledRejection);
   }
 }

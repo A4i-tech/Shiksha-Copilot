@@ -363,6 +363,7 @@
   "Learning Outcomes cannot be empty": "అధ్యయన ఫలితాలు ఖాళీగా ఉండకూడదు",
   "Reset": "రీసెట్ చేయండి",
   "Regenerate Lesson Plan": "పాఠ్య ప్రణాళికను మళ్లీ రూపొందించండి",
+  "You have reached the daily limit of 3 attempts to regenerating the lesson plan. Please try tomorrow": "పాఠ్య ప్రణాళికను మళ్లీ రూపొందించడానికి రోజుకు 3 ప్రయత్నాల పరిమితిని చేరుకున్నారు. దయచేసి రేపు ప్రయత్నించండి",
   "Teacher Panel": "బోధకుల ప్యానెల్",
   "Continue Editing": "ఎడిటింగ్ కొనసాగించండి",
   "Deselect \"None of the above\" to choose another option.": "మరొక ఎంపికను ఎంచుకోవడానికి \"పైవేవీ కాదు\" ఎంపికను తీసివేయండి.",
@@ -1091,5 +1092,8 @@
   "{{singular}} sent back to draft": "{{singular}} తిరిగి డ్రాఫ్ట్‌కు పంపబడింది",
   "{{singular}} added successfully": "{{singular}} విజయవంతంగా చేర్చబడింది",
   "{{singular}} updated successfully": "{{singular}} విజయవంతంగా నవీకరించబడింది",
-  "Resource plan": "వనరుల ప్రణాళిక"
+  "Resource plan": "వనరుల ప్రణాళిక",
+  "New chapter name": "కొత్త అధ్యాయం పేరు",
+  "Only if the chapter is not in the list": "అధ్యాయం జాబితాలో లేకపోతే మాత్రమే",
+  "Pick a chapter, or type a name to create it. Board, medium, class and subject are needed to create it.": "అధ్యాయాన్ని ఎంచుకోండి, లేదా సృష్టించడానికి పేరు టైప్ చేయండి. సృష్టించడానికి బోర్డు, మాధ్యమం, తరగతి మరియు సబ్జెక్టు అవసరం."
 }

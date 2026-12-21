@@ -16,7 +16,7 @@ const express = require("express");
 const request = require("supertest");
 
 const SECRET = "test-secret";
-const BODY = '{"instance_id":"abc","status":"completed"}';
+const BODY = '{"instance_id":"abc","status":"completed","output":{"sections":[]}}';
 const ID = "a".repeat(24);
 
 const app = express();

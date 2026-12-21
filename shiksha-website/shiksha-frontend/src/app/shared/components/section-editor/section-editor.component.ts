@@ -1,7 +1,10 @@
 import { CommonModule } from '@angular/common';
-import { Component, Input } from '@angular/core';
+import { Component, Input, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TranslateModule } from '@ngx-translate/core';
+import { marked } from 'marked';
+
+import { RichTextEditorComponent } from '../rich-text-editor/rich-text-editor.component';
 
 import {
   ActivitySection,
@@ -18,16 +21,27 @@ import {
   blankAssessmentQuestion,
   blankMcq,
   blankScenario,
+  filledSections,
 } from '../../utility/section-content.util';
 
 @Component({
   selector: 'app-section-editor',
   standalone: true,
-  imports: [CommonModule, FormsModule, TranslateModule],
+  imports: [CommonModule, FormsModule, TranslateModule, RichTextEditorComponent],
   templateUrl: './section-editor.component.html',
 })
-export class SectionEditorComponent {
+export class SectionEditorComponent implements OnInit {
   @Input({ required: true }) section!: Section;
+
+  editing = false;
+
+  ngOnInit(): void {
+    this.editing = filledSections([this.section]).length === 0;
+  }
+
+  get renderedPlainText(): string {
+    return marked.parse(this.plainText.content, { async: false, breaks: true });
+  }
 
   readonly phases = PHASES;
   readonly optionLabels = ['A', 'B', 'C', 'D'];

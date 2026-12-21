@@ -73,7 +73,9 @@
         {{ 'The new chapter passes the same check that the file upload runs. A chapter that repeats a name or an order number of the same subject, board, medium and class is refused.' | translate }}
       </p>
 
-      <fieldset [disabled]="isReadonly" class="contents border-0 p-0 m-0">
+      <p *ngIf="templateError" class="text-sm text-error mb-4" role="alert" data-testid="template-error">{{ templateError }}</p>
+
+      <fieldset *ngIf="!templateError" [disabled]="isReadonly" class="contents border-0 p-0 m-0">
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div
           *ngFor="let field of visibleFields"
@@ -205,12 +207,25 @@
               (ngModelChange)="onFieldChange(field, $event)"
             ></app-dropdown>
 
-            <div *ngSwitchCase="'sections'" class="space-y-6">
-              <div *ngFor="let section of formValues[field.field]" [attr.data-testid]="'section-' + section.id">
-                <h3 class="text-base font-semibold text-content mb-2">{{ section.title }}</h3>
-                <app-section-editor [section]="section"></app-section-editor>
+            <ng-container *ngSwitchCase="'sections'">
+            <div class="flex flex-col md:flex-row gap-6">
+              <nav class="md:w-56 shrink-0 md:sticky md:top-4 self-start" data-testid="section-sidebar" [attr.aria-label]="'Sections' | translate">
+                <ul class="space-y-1">
+                  <li *ngFor="let section of formValues[field.field]">
+                    <button type="button" class="w-full text-left px-3 py-2 rounded text-sm text-content hover:bg-primary-60" (click)="scrollToSection(section.id)">
+                      {{ section.title | translate }}
+                    </button>
+                  </li>
+                </ul>
+              </nav>
+              <div class="flex-1 min-w-0 space-y-6">
+                <div *ngFor="let section of formValues[field.field]" [attr.id]="'section-' + section.id" [attr.data-testid]="'section-' + section.id">
+                  <h3 class="text-base font-semibold text-content mb-2">{{ section.title | translate }}</h3>
+                  <app-section-editor [section]="section"></app-section-editor>
+                </div>
               </div>
             </div>
+            </ng-container>
 
             <div *ngSwitchCase="'videos'" class="space-y-2">
               <div *ngFor="let video of formValues[field.field]; let i = index" class="flex flex-col sm:flex-row gap-2">
@@ -306,6 +321,7 @@
           {{ 'Cancel' | translate }}
         </button>
 
+        <ng-container *ngIf="!templateError">
         <ng-container *ngIf="isCreate && !curatorMode; else editAction">
           <button
             type="button"
@@ -342,6 +358,7 @@
             {{ 'Send for review' | translate }}
           </button>
         </ng-template>
+        </ng-container>
       </div>
     </form>
   </div>

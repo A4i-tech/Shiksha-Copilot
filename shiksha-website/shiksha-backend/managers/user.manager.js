@@ -27,6 +27,8 @@ const AuditLog = require("../models/audit.log.model");
 const startAuditJob = require("../helper/audit.job.helper");
 const { uploadToStorage } = require("../services/storage.service");
 
+const emptyTeacherProfile = () => ({ facilities: [], classes: [], isProfileCompleted: false });
+
 async function prepareAssignments(input, actor, current, teacher, permission) {
   const roles = await Role.find({ _id: { $in: input.map((assignment) => assignment.roleId) }, isDeleted: false });
   const roleById = new Map(roles.map((role) => [String(role._id), role]));
@@ -91,11 +93,14 @@ class UserManager extends BaseManager {
     this.classDao = new ClassDao();
   }
 
-  async validateTeacherClassAssignments(classes, school) {
+  async validateTeacherClassAssignments(classes, school, stored = []) {
     if (!classes?.length) return;
+    const key = (c) => JSON.stringify([c.board, c.medium, c.class, c.name, c.subject, c.sem]);
+    const storedKeys = new Set(stored.map(key));
     const curriculum = await this.classDao.getGroupClassesByBoard(school);
 
     for (const assignment of classes) {
+      if (storedKeys.has(key(assignment))) continue;
       const board = curriculum.find((item) => item._id === assignment.board);
       const medium = board?.medium.find((item) => !item.isDeleted && item.medium === assignment.medium);
       const standard = medium?.classDetails.find((item) => item.standard === assignment.class);
@@ -300,7 +305,7 @@ class UserManager extends BaseManager {
     const schoolChanged = Boolean(user.profiles.teacher && prepared && prepared.school && String(prepared.school) !== schoolDependency(user.roles));
     if (schoolChanged && !isResourceAllowed(grants, action, await this.schoolDao.getById(prepared.school))) throw new AppError("User is outside your scope", 403);
     if (payload.profiles?.teacher?.classes && !schoolRemoved && !schoolChanged) {
-      await this.validateTeacherClassAssignments(payload.profiles.teacher.classes, prepared?.school ?? schoolDependency(user.roles));
+      await this.validateTeacherClassAssignments(payload.profiles.teacher.classes, prepared?.school ?? schoolDependency(user.roles), user.profiles.teacher?.classes);
     }
 
     let forceRelogin = false;
@@ -314,12 +319,14 @@ class UserManager extends BaseManager {
       forceRelogin ||= current.length !== next.length || current.some((assignment) => !next.includes(assignment));
       user.roles = prepared.assignments;
     }
-    for (const [type, profile] of Object.entries(payload.profiles || {})) Object.assign(user.profiles[type] ||= {}, profile);
+    for (const [type, profile] of Object.entries(payload.profiles || {})) Object.assign(user.profiles[type] ||= type === "teacher" ? emptyTeacherProfile() : {}, profile);
     if (schoolRemoved) {
       user.profiles.teacher = undefined;
     } else if (schoolChanged) {
       user.profiles.teacher.isProfileCompleted = false;
       user.profiles.teacher.classes = [];
+    } else if (prepared?.school && !user.profiles.teacher && !user.profiles.admin) {
+      user.profiles.teacher = emptyTeacherProfile();
     }
     if (forceRelogin) user.isLoginAllowed = false;
 
@@ -421,7 +428,7 @@ class UserManager extends BaseManager {
         const user = {
           identity: { name: row.name, phone },
           roles: roles.map((role) => ({ roleId: String(role._id), dep: String(school._id) })),
-          profiles: { teacher: { facilities: [], classes: [], isProfileCompleted: false } },
+          profiles: { teacher: emptyTeacherProfile() },
         };
         const { error } = bulkUploadSchema.validate(user);
         if (error) {
@@ -491,7 +498,7 @@ class UserManager extends BaseManager {
   }
 
   async setProfile(user, profileData) {
-    if (profileData.classes?.length) await this.validateTeacherClassAssignments(profileData.classes, schoolDependency(user.roles));
+    if (profileData.classes?.length) await this.validateTeacherClassAssignments(profileData.classes, schoolDependency(user.roles), user.profiles.teacher?.classes);
     const updatedUser = await this.dao.setProfile(user._id, profileData);
     if (!updatedUser) {
       return formatApiReponse(false, "Teaching profile not found", null);

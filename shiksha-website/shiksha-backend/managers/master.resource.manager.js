@@ -7,13 +7,14 @@ const Chapter = require("../models/chapter.model");
 const MasterResource = require("../models/master.resource.model");
 const MasterSubjectDao = require("../dao/master.subject.dao");
 const { checkRow } = require("../validations/master.resource.bulk.validation");
-const { CHAPTER_ACCEPTS_CONTENT } = require("../constants/content-status");
+const { CHAPTER_ACCEPTS_CONTENT, APPROVABLE_FROM_DRAFT } = require("../constants/content-status");
 const { buildIdOrNameResolver } = require("../helper/id.or.name.resolver");
 const { subjectRegex, titleRegex, mediumRegex, boardRegex, standardRegex, orderNumberRegex } = require("../helper/data.helper");
 const formatApiReponse = require("../helper/response");
 const TeacherLessonPlanDao = require("../dao/teacher.lesson.plan.dao");
 const { sortDataBySubTopics, transformSections, transformOldResources, getSemester, formatSubject } = require("../helper/formatter");
 const ChapterDao = require("../dao/chapter.dao");
+const ChapterManager = require("./chapter.manager");
 const LessonPlanTemplate = require("../models/lesson.plan.template.model");
 
 /** @extends {BaseManager<MasterResourceDao>} */
@@ -24,9 +25,18 @@ class MasterResourceManager extends BaseManager {
 		this.regenerateResourceLog = new RegeneratedLessonResourceDao();
 		this.masterSubjectDao = new MasterSubjectDao();
 		this.chapterDao = new ChapterDao();
+		this.chapterManager = new ChapterManager();
 	}
 
-	async bulkUpload(resources, dryRun = false, userId) {
+	get _approvableStatuses() {
+		return APPROVABLE_FROM_DRAFT;
+	}
+
+	async approve(req) {
+		return (await this.chapterManager.approvalBlockedByChapter(MasterResource, req.params.id, "resource")) || super.approve(req);
+	}
+
+	async bulkUpload(resources, dryRun = false, userId, createMissingChapter = false) {
 		try {
 			if (!Array.isArray(resources) || resources.length === 0) {
 				return formatApiReponse(
@@ -34,6 +44,10 @@ class MasterResourceManager extends BaseManager {
 					"resources must be a non-empty array.",
 					{}
 				);
+			}
+
+			if (createMissingChapter) {
+				resources = await this.chapterManager.createMissingChapters(resources, dryRun, userId);
 			}
 
 			// chapterId can be a chapter _id or its topics, resolved by board, medium and class.
@@ -69,7 +83,8 @@ class MasterResourceManager extends BaseManager {
 						row: index + 1,
 						identity: resources[index]?.lessonName ?? "",
 						errors: [
-							`chapterId "${resources[index]?.chapterId}" matches no active chapter for board "${resource?.board}", medium "${resource?.medium}" and class ${resource?.class}. Give the chapter's id, or its exact name.`,
+							resource.chapterProblem ??
+								`chapterId "${resources[index]?.chapterId}" matches no active chapter for board "${resource?.board}", medium "${resource?.medium}" and class ${resource?.class}. Give the chapter's id, or its exact name.`,
 						],
 						warnings: [],
 					};
