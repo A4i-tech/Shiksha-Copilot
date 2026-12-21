@@ -33,11 +33,11 @@ describe("s3.blob.service", () => {
     expect(new URL(await service.getPreSignedProfileImageUrl("user-1")).origin).toBe("http://storage.internal:9000");
   });
 
-  it("reads the bucket and the full decoded name from a stored link and ignores the host", async () => {
+  it("keeps the configured bucket, strips its prefix from a stored link and ignores the host", async () => {
     const service = load();
-    const url = new URL(await service.getPreSignedFileUrl("https://old.example.com/other-bucket/folder/my%20file%2B1.pdf?X-Amz-Signature=old"));
+    const url = new URL(await service.getPreSignedFileUrl(`https://old.example.com/bucket/folder/my%20file%2B1.pdf?X-Amz-Signature=old`));
     expect(url.origin).toBe("http://storage.internal:9000");
-    expect(decodeURIComponent(url.pathname)).toBe("/other-bucket/folder/my file+1.pdf");
+    expect(decodeURIComponent(url.pathname)).toBe(`/bucket/folder/my file+1.pdf`);
     expect(url.searchParams.get("X-Amz-Signature")).not.toBe("old");
   });
 });

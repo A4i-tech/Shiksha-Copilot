@@ -30,8 +30,8 @@ const publicClient = createClient(publicEndpointUrl);
 
 function parseBlobUrl(blobRef) {
     try {
-        const [bucket, ...name] = decodeURIComponent(new URL(blobRef).pathname).replace(/^\/+/, "").split("/");
-        return { bucket, name: name.join("/") };
+        const path = decodeURIComponent(new URL(blobRef).pathname).replace(/^\/+/, "");
+        return { bucket: S3_BUCKET_NAME, name: path.startsWith(`${S3_BUCKET_NAME}/`) ? path.slice(S3_BUCKET_NAME.length + 1) : path };
     } catch {
         return { bucket: S3_BUCKET_NAME, name: blobRef };
     }
