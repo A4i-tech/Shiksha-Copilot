@@ -36,7 +36,8 @@ function hasGlobalPermission(grants, permission) {
 }
 
 function schoolDependency(assignments) {
-  const schools = [...new Set(assignments.filter((assignment) => assignment.role.scopeType === "SCHOOL").map((assignment) => String(assignment.dep)))];
+  const schools = [...new Set(assignments.filter((assignment) => assignment.role.scopeType === "SCHOOL" && assignment.dep).map((assignment) => String(assignment.dep)))];
+  if (!schools.length) throw new AppError("Your account has no school assigned. Ask your school admin to assign a school, then sign in again.", 409);
   if (schools.length !== 1) throw new AppError("This account is not linked to exactly one school. Ask an admin to fix the school role assignment.", 409);
   return schools[0];
 }

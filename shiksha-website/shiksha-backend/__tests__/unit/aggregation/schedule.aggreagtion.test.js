@@ -16,7 +16,7 @@ describe("ScheduleAggregation", () => {
   });
 
   it("rejects when the conflict query fails", async () => {
-    Schedule.aggregate = jest.fn().mockRejectedValue(new Error("aggregate failed"));
+    Schedule.find = jest.fn().mockRejectedValue(new Error("aggregate failed"));
 
     await expect(
       scheduleAggregation.getParallelSchedules(

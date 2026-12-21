@@ -325,4 +325,6 @@ async function unifyUsers() {
   }
 }
 
+unifyUsers.seedBuiltinRoles = seedBuiltinRoles;
+
 module.exports = unifyUsers;

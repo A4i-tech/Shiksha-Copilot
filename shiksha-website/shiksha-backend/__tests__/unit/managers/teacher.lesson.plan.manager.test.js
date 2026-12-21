@@ -63,6 +63,7 @@ describe("TeacherLessonPlanManager", () => {
 
     mockTemplateDao = {
       getById: jest.fn(),
+      getOne: jest.fn(),
     };
 
     mockRegeneratedDao = {
@@ -569,6 +570,28 @@ describe("TeacherLessonPlanManager", () => {
     });
 
     // Removed: generateContent success test - requires complex payload creation mocking
+    it("returns the new plan ids, no requestData, and sends the teacher id to the bot", async () => {
+      mockTeacherLessonPlanDao.getRegeneratedLessonPlansCount.mockResolvedValue(0);
+      mockMasterLessonDao.getById.mockResolvedValue({ _id: "m-1", chapterId: "c-1", templateId: "t-1" });
+      mockTemplateDao.getById.mockResolvedValue({ sections: [] });
+      mockChapterDao.getById.mockResolvedValue({ _id: "c-1", subjectId: "s-1", topics: "Force", board: "B", medium: "E", standard: "7", orderNumber: 1 });
+      mockSubjectDao.getById.mockResolvedValue({ name: "Science", subjectName: "Science" });
+      postToCopilotBot.mockResolvedValue({ status: 202, data: { instance_id: "inst-9" } });
+      mockMasterLessonDao.create.mockResolvedValue({ _id: "m-1" });
+      mockTeacherLessonPlanDao.create.mockResolvedValue({ _id: "plan-5", lessonId: "m-1", teacherId: "teacher-123" });
+
+      const result = await manager.generateContent("teacher-123", { lessonId: "m-1", learningOutcomes: [] });
+
+      expect(postToCopilotBot.mock.calls[0][0].user_id).toBe("teacher-123");
+      expect(result.data).toEqual({
+        data: { instance_id: "inst-9" },
+        planId: "plan-5",
+        lessonId: "m-1",
+        instanceId: "inst-9",
+        status: "running",
+      });
+      expect(result.data).not.toHaveProperty("requestData");
+    });
   });
 
   describe("regenerateContent", () => {
@@ -666,6 +689,54 @@ describe("TeacherLessonPlanManager", () => {
   // Removed: lessonUploadMedia test - requires complex error handling mocking
 
 
+  describe("journey period plan generation", () => {
+    const journeyId = "journey-period-plan";
+    const chapter = { _id: "c-1", subjectId: "s-1", topics: "Force", board: "B", medium: "E", standard: "7", orderNumber: 1 };
+
+    beforeEach(() => {
+      mockTeacherLessonPlanDao.getRegeneratedLessonPlansCount.mockResolvedValue(0);
+      mockMasterLessonDao.getById.mockResolvedValue({ _id: "m-1", chapterId: "c-1", templateId: "t-old" });
+      mockChapterDao.getById.mockResolvedValue(chapter);
+      mockSubjectDao.getById.mockResolvedValue({ name: "Science", subjectName: "Science" });
+      mockTemplateDao.getById.mockResolvedValue({ _id: "t-old", sections: [] });
+      mockTemplateDao.getOne.mockResolvedValue({ _id: "tpl-journey", workFlowId: journeyId, sections: [] });
+      postToCopilotBot.mockResolvedValue({ status: 202, data: { instance_id: "inst-9" } });
+      mockMasterLessonDao.create.mockResolvedValue({ _id: "m-2" });
+      mockTeacherLessonPlanDao.create.mockResolvedValue({ _id: "plan-5", lessonId: "m-2", teacherId: "teacher-123" });
+    });
+
+    it("loads the journey template and forwards class context and variables", async () => {
+      const classContext = { period_minutes: 30, resources: { projector: false } };
+      const promptVariables = { WARMUP_MIN: "3", EXPLAIN_MIN: "10" };
+
+      await manager.generateContent("teacher-123", {
+        lessonId: "m-1",
+        learningOutcomes: [],
+        templateWorkFlowId: journeyId,
+        classContext,
+        promptVariables,
+      });
+
+      expect(mockTemplateDao.getOne).toHaveBeenCalledWith({ workFlowId: journeyId });
+      expect(mockTemplateDao.getById).not.toHaveBeenCalled();
+      const bot = postToCopilotBot.mock.calls[0][0];
+      expect(bot.workflow._id).toBe(journeyId);
+      expect(bot.class_context).toEqual(classContext);
+      expect(bot.prompt_variables).toEqual(promptVariables);
+      expect(mockMasterLessonDao.create).toHaveBeenCalledWith(expect.objectContaining({ templateId: "tpl-journey" }));
+    });
+
+    it("keeps the bot payload unchanged without the journey fields", async () => {
+      await manager.generateContent("teacher-123", { lessonId: "m-1", learningOutcomes: [] });
+
+      const bot = postToCopilotBot.mock.calls[0][0];
+      expect(bot).not.toHaveProperty("class_context");
+      expect(bot).not.toHaveProperty("prompt_variables");
+      expect(mockTemplateDao.getById).toHaveBeenCalledWith("t-old");
+      expect(mockMasterLessonDao.create).toHaveBeenCalledWith(expect.objectContaining({ templateId: "t-old" }));
+    });
+  });
+
   describe("_createBotPayload", () => {
     it("should create bot payload correctly", () => {
       const chapter = {
@@ -692,10 +763,11 @@ describe("TeacherLessonPlanManager", () => {
         chapter,
         subject,
         payload,
-        template
+        template,
+        "teacher-123"
       );
 
-      expect(result).toHaveProperty("user_id");
+      expect(result.user_id).toBe("teacher-123");
       expect(result).toHaveProperty("workflow");
       expect(result).toHaveProperty("chapter_info");
       expect(result.lp_level).toBe("CHAPTER");

@@ -5,6 +5,7 @@ const ScheduleController = require("../controllers/schedule.controller.js");
 const {
 	validateScheduleCreate,
 	validateScheduleUpdate,
+	validateMySchedulesQuery,
 } = require("../validations/schedule.validation.js");
 const { isAuthenticated, requirePermission } = require("../middlewares/auth.js");
 
@@ -29,7 +30,15 @@ router.get(
 	"/schedule/my-schedules",
 	isAuthenticated,
 	requirePermission("schedule.view"),
+	validateMySchedulesQuery,
 	asyncMiddleware(scheduleController.getMySchedules.bind(scheduleController))
+);
+
+router.get(
+	"/schedule/now",
+	isAuthenticated,
+	requirePermission("schedule.view"),
+	asyncMiddleware(scheduleController.getNow.bind(scheduleController))
 );
 
 router.get(
@@ -41,8 +50,8 @@ router.get(
 
 router.put(
 	"/schedule/update",
-	validateScheduleUpdate,
 	isAuthenticated,
+	validateScheduleUpdate,
 	requirePermission("schedule.edit"),
 	asyncMiddleware(scheduleController.update.bind(scheduleController))
 );

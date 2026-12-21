@@ -9,6 +9,7 @@ const {
 	validateWebhook,
 	validateRegenerate,
 	retrySchema,
+	generateSchema,
 } = require("../validations/teacher.lesson.plan.validation.js");
 const validateRequest = require("../validations/common.validation.js");
 
@@ -49,6 +50,7 @@ router.post(
     "/teacher-lesson-plan/generate",
     isAuthenticated,
     requirePermission("lesson-plan.generate"),
+    validateRequest(generateSchema),
     asyncMiddleware(
         teacherLessonPlanController.generateContent.bind(
             teacherLessonPlanController

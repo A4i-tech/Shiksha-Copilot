@@ -686,6 +686,7 @@
   "Content Activity": "ವಿಷಯ ಚಟುವಟಿಕೆ",
   "Content History": "ವಿಷಯ ಇತಿಹಾಸ",
   "Audit Log": "ಲೆಕ್ಕಪರಿಶೋಧನಾ ದಾಖಲೆ",
+  "Agentic Journey": "Agentic Journey",
   "Role List": "ಪಾತ್ರಗಳ ಪಟ್ಟಿ",
   "Add Role": "ಪಾತ್ರ ಸೇರಿಸಿ",
   "Role Name": "ಪಾತ್ರದ ಹೆಸರು",
@@ -1042,5 +1043,6 @@
   "Resource plan": "ಸಂಪನ್ಮೂಲ ಯೋಜನೆ",
   "New chapter name": "ಹೊಸ ಅಧ್ಯಾಯದ ಹೆಸರು",
   "Only if the chapter is not in the list": "ಅಧ್ಯಾಯ ಪಟ್ಟಿಯಲ್ಲಿ ಇಲ್ಲದಿದ್ದರೆ ಮಾತ್ರ",
-  "Pick a chapter, or type a name to create it. Board, medium, class and subject are needed to create it.": "ಅಧ್ಯಾಯವನ್ನು ಆಯ್ಕೆಮಾಡಿ, ಅಥವಾ ರಚಿಸಲು ಹೆಸರನ್ನು ಟೈಪ್ ಮಾಡಿ. ರಚಿಸಲು ಬೋರ್ಡ್, ಮಾಧ್ಯಮ, ತರಗತಿ ಮತ್ತು ವಿಷಯ ಅಗತ್ಯ."
+  "Pick a chapter, or type a name to create it. Board, medium, class and subject are needed to create it.": "ಅಧ್ಯಾಯವನ್ನು ಆಯ್ಕೆಮಾಡಿ, ಅಥವಾ ರಚಿಸಲು ಹೆಸರನ್ನು ಟೈಪ್ ಮಾಡಿ. ರಚಿಸಲು ಬೋರ್ಡ್, ಮಾಧ್ಯಮ, ತರಗತಿ ಮತ್ತು ವಿಷಯ ಅಗತ್ಯ.",
+  "A new way to plan, check and reteach your classes. Sign in with the same phone number and PIN.": "ನಿಮ್ಮ ತರಗತಿಗಳನ್ನು ಯೋಜಿಸಲು, ಪರಿಶೀಲಿಸಲು ಮತ್ತು ಮರುಬೋಧಿಸಲು ಹೊಸ ವಿಧಾನ. ಅದೇ ಫೋನ್ ಸಂಖ್ಯೆ ಮತ್ತು ಪಿನ್ ಬಳಸಿ ಸೈನ್ ಇನ್ ಮಾಡಿ."
 }

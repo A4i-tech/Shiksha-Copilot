@@ -2,6 +2,7 @@ const {
   validateTeacherLessonPlan,
   validateWebhook,
   validateRegenerate,
+  generateSchema,
 } = require("../../../validations/teacher.lesson.plan.validation");
 
 describe("Teacher Lesson Plan Validation", () => {
@@ -139,5 +140,53 @@ describe("Teacher Lesson Plan Validation", () => {
     it("accepts regenFeedback with empty feedback strings", () => {
       expect(run(validateRegenerate, { regenFeedback: [{ type: "Engage", feedback: "" }] }).next).toHaveBeenCalled();
     });
+  });
+});
+
+describe("generateSchema", () => {
+  const allVariables = {
+    WARMUP_MIN: "3",
+    EXPLAIN_MIN: "10",
+    EXPECTED_ATTENDANCE: "30",
+    ACTIVITY_MIN: "10",
+    ROOM: "Chalk only.",
+    CHECK_MIN: "4",
+    WRAPUP_MIN: "3",
+  };
+  const journeyBody = {
+    lessonId: "m-1",
+    learningOutcomes: [],
+    templateWorkFlowId: "journey-period-plan",
+    promptVariables: allVariables,
+  };
+
+  it("accepts a plain generate body with no journey fields", () => {
+    expect(generateSchema.validate({ lessonId: "m-1", learningOutcomes: [] }).error).toBeUndefined();
+  });
+
+  it("accepts a journey body with all seven variables and a class context", () => {
+    const body = { ...journeyBody, classContext: { period_minutes: 30, resources: { power: false } } };
+    expect(generateSchema.validate(body).error).toBeUndefined();
+  });
+
+  it("rejects a journey body that misses a template variable", () => {
+    const { ACTIVITY_MIN, ...partial } = allVariables;
+    const { error } = generateSchema.validate({ ...journeyBody, promptVariables: partial });
+    expect(error.message).toContain("ACTIVITY_MIN");
+  });
+
+  it("rejects a template id other than the journey template", () => {
+    const { error } = generateSchema.validate({ ...journeyBody, templateWorkFlowId: "other" });
+    expect(error).toBeDefined();
+  });
+
+  it("rejects a prompt variable value over 500 characters", () => {
+    const { error } = generateSchema.validate({ ...journeyBody, promptVariables: { ...allVariables, ROOM: "x".repeat(501) } });
+    expect(error.message).toContain("ROOM");
+  });
+
+  it("rejects an unknown key inside the class context", () => {
+    const { error } = generateSchema.validate({ ...journeyBody, classContext: { period_minutes: 30, bogus: 1 } });
+    expect(error.message).toContain("bogus");
   });
 });

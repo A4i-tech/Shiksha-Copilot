@@ -544,6 +544,10 @@ steps:
           === ADDITIONAL CONTEXT ===
           {text}
           ===
+        class_context: |-
+          === CLASS CONTEXT (follow strictly) ===
+          {text}
+          ===
         fresh:
           subtopic: |-
             You are creating the '{title}' section of a lesson plan.
@@ -576,6 +580,8 @@ steps:
             {outcomes}
 
             {additional}
+
+            {class_context}
 
             {deps}
 
@@ -618,6 +624,8 @@ steps:
 
             {additional}
 
+            {class_context}
+
             {deps}
 
             # Section Description: {description}
@@ -641,6 +649,8 @@ steps:
             {journey}
 
             {additional}
+
+            {class_context}
 
             {deps}
 

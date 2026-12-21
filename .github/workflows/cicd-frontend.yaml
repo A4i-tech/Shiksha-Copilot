@@ -21,6 +21,11 @@ on:
         required: false
         type: string
         default: ""
+      journey_url:
+        description: "Agentic Journey app URL; leave blank to hide the Journey entry points"
+        required: false
+        type: string
+        default: ""
       deploy_target:
         description: "Deployment target: 'github-pages' or 'azure-swa'. Leave blank to skip deployment."
         required: false
@@ -61,6 +66,7 @@ jobs:
     env:
       BACKEND_URL: ${{ inputs.api_url }}
       TURNSTILE_SITE_KEY: ${{ inputs.turnstile_site_key }}
+      JOURNEY_URL: ${{ inputs.journey_url }}
       SHIKSHA_COPILOT_BUILD: ${{ github.sha }}
       BUILD_ENVIRONMENT: ${{ inputs.environment }}
       DEPLOY_TARGET: ${{ inputs.deploy_target }}
@@ -88,12 +94,13 @@ jobs:
           npm run build -- --configuration "$BUILD_ENVIRONMENT" "${BASE_HREF_ARGS[@]}"
           : "${BACKEND_URL:?BACKEND_URL is empty}"
           : "${TURNSTILE_SITE_KEY:?TURNSTILE_SITE_KEY is empty}"
-          case "$BACKEND_URL$TURNSTILE_SITE_KEY" in *'"'*|*'\'*|*'$'*|*'`'*) echo "::error::value breaks JS string literal" >&2; exit 1;; esac
+          case "$BACKEND_URL$TURNSTILE_SITE_KEY$JOURNEY_URL" in *'"'*|*'\'*|*'$'*|*'`'*) echo "::error::value breaks JS string literal" >&2; exit 1;; esac
           # No template, no sed, CI already knows the values.
           cat > dist/shiksha-frontend/assets/env.js <<EOF
           window.env = {
             apiUrl: "${BACKEND_URL}",
             turnstileSiteKey: "${TURNSTILE_SITE_KEY}",
+            journeyUrl: "${JOURNEY_URL}",
           };
           EOF
           node --check dist/shiksha-frontend/assets/env.js
