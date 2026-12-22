@@ -282,10 +282,6 @@ jobs:
           TEST_ADMIN_OTP: ${{ secrets.TEST_ADMIN_OTP }}
         run: node tests/accessibility/run-accessibility.js
 
-      - name: Remove frontend container
-        if: always()
-        run: docker rm -f a11y-fe || true
-
       - name: Upload accessibility report
         id: report
         if: ${{ !cancelled() }}
@@ -333,6 +329,10 @@ jobs:
       - name: Dump frontend container logs
         if: failure() || cancelled()
         run: docker logs a11y-fe --tail 100 || true
+
+      - name: Remove frontend container
+        if: always()
+        run: docker rm -f a11y-fe || true
 
   notify:
     runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}

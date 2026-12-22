@@ -93,9 +93,8 @@ jobs:
           done
           docker logs "$CID"
           if curl -fsS http://localhost:18080/assets/env.js >/dev/null; then
-            echo "::error::image must not ship assets/env.js"; docker rm -f "$CID" >/dev/null; exit 1
+            echo "::error::image must not ship assets/env.js"; exit 1
           fi
-          docker rm -f "$CID" >/dev/null
           grep -q '<html' /tmp/index.html
 
       # The a11y job hosts this exact image instead of rebuilding it.

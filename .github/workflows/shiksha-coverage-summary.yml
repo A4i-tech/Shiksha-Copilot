@@ -50,6 +50,7 @@ jobs:
 
       - name: Upload coverage report
         if: always()
+        continue-on-error: ${{ runner.environment == 'self-hosted' }}
         uses: actions/upload-artifact@v4
         with:
           name: shiksha-coverage-report
