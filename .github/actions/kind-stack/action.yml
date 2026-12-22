@@ -77,6 +77,7 @@ runs:
           SHIKSHA_API_IMAGE=shiksha-api-local SHIKSHA_FE_IMAGE=shiksha-frontend-local
         run="$GITHUB_WORKSPACE/kind-tests/shiksha-kind-test/run.sh"
         "$run" all
+        "$run" kubectl -n shiksha rollout status deploy/shiksha-api --timeout=180s
         "$run" kubectl -n shiksha exec deploy/shiksha-be -- \
           env SEED_SU_PHONE="$SEED_SU_PHONE" SEED_SU_PIN="$SEED_SU_PIN" \
               SEED_ADMIN_PHONE="$SEED_ADMIN_PHONE" SEED_ADMIN_PIN="$SEED_ADMIN_PIN" \

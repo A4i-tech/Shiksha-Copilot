@@ -128,6 +128,7 @@ jobs:
         run: docker save shiksha-backend-local | gzip > "$RUNNER_TEMP/backend-image.tar.gz"
 
       - name: Upload image artifact
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: backend-image

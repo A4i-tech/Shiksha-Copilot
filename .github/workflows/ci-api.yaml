@@ -151,6 +151,7 @@ jobs:
         run: docker save shiksha-api-local | gzip > "$RUNNER_TEMP/api-image.tar.gz"
 
       - name: Upload image artifact
+        continue-on-error: true
         uses: actions/upload-artifact@v4
         with:
           name: api-image
