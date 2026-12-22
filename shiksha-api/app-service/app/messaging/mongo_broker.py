@@ -1,4 +1,5 @@
 import asyncio
+import logging
 import time
 import uuid
 from collections.abc import AsyncIterator
@@ -6,11 +7,14 @@ from datetime import UTC, datetime, timedelta
 from typing import Any, Self
 
 from bson import ObjectId
+from pydantic import ValidationError
 from pymongo import ASCENDING, AsyncMongoClient, ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
 from app.messaging.broker import DeadLetter, lost
 from app.messaging.message import JobMessage
+
+logger = logging.getLogger(__name__)
 
 def _now() -> datetime:
     return datetime.now(UTC)
@@ -137,9 +141,12 @@ class MongoBroker:
                 {"queue": queue, "dead": True}, sort=[("_id", ASCENDING)]
             )
             if doc:
-                yield DeadLetter(
-                    JobMessage.model_validate_json(doc["body"]), doc["delivered"]
-                )
+                try:
+                    message = JobMessage.model_validate_json(doc["body"])
+                except ValidationError:
+                    logger.error("Dead letter %s on %s is invalid", doc["_id"], queue)
+                else:
+                    yield DeadLetter(message, doc["delivered"])
                 await self._jobs.delete_one({"_id": doc["_id"]})
             else:
                 await asyncio.sleep(self.poll)

@@ -1,5 +1,4 @@
 import asyncio
-import json
 import logging
 import time
 import uuid
@@ -11,7 +10,7 @@ from typing import Any, AsyncGenerator
 from app.config import settings
 from app.messaging.broker import LockLost
 from app.messaging.consumer import RetryAfter
-from app.models.presentation import JobDetail, JobStatus, LogEntry, UserId
+from app.models.presentation import JobDetail, JobStatus, LogEntry, UserId, to_info
 from pymongo import ASCENDING, DESCENDING, AsyncMongoClient, ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
@@ -77,16 +76,22 @@ class JobManager:
     async def claim(self, job_id: uuid.UUID, fence: str) -> JobDetail | None:
         now = datetime.now(timezone.utc)
         stale = now - timedelta(seconds=2 * settings.pres_ack_wait_seconds)
-        doc = await self.collection.find_one_and_update(
-            {
-                "id": str(job_id),
-                **_ACTIVE,
-                # never take a lease whose holder is still renewing it
-                "$or": [{"lease_owner": None}, {"lease_at": {"$exists": False}}, {"lease_at": {"$lt": stale}}],
-            },
-            {"$set": {"lease_owner": fence, "lease_at": now}},
-            return_document=ReturnDocument.AFTER,
+        async def take(lease: dict, extra: dict) -> dict | None:
+            return await self.collection.find_one_and_update(
+                {"id": str(job_id), **_ACTIVE, **lease},
+                {"$set": {"lease_owner": fence, "lease_at": now}, **extra},
+                return_document=ReturnDocument.AFTER,
+            )
+
+        # a lease left behind means its worker died; a live one is never taken
+        doc = await take(
+            {"lease_owner": {"$ne": None}, "$or": [{"lease_at": {"$exists": False}}, {"lease_at": {"$lt": stale}}]},
+            {"$inc": {"crashes": 1}},
         )
+        if doc and doc["crashes"] >= settings.pres_max_deliver:
+            await self.fail_crashed(job_id, doc["crashes"], f"Stopped after the worker died {doc['crashes']} times")
+            return None
+        doc = doc or await take({"lease_owner": None}, {})
         if doc is None:
             if await self.collection.count_documents({"id": str(job_id), **_ACTIVE, "lease_owner": {"$ne": None}}, limit=1):
                 raise RetryAfter(settings.pres_ack_wait_seconds)  # another delivery runs it; look again later
@@ -180,12 +185,12 @@ class JobManager:
             ["lease_owner"],
         )
         if doc:
-            await self._append(job_id, "update", json.loads(doc.model_dump_json()))
+            await self._append(job_id, "update", to_info(doc).model_dump(mode="json"))
 
     async def create(self, user_id: UserId, textbook_file: str, textbook_mime: str, slides: int | None, instruction: str | None, tags: list[str]) -> JobDetail:
         job = JobDetail(user_id=user_id, textbook_file=textbook_file, textbook_mime=textbook_mime, slides=slides, instruction=instruction, tags=set(tags))
         await self.collection.insert_one({**job.model_dump(mode="json"), "enqueued": False})
-        await self._append(job.id, "create", json.loads(job.model_dump_json()))
+        await self._append(job.id, "create", to_info(job).model_dump(mode="json"))
         self.logger.info("Created job for %s", textbook_file)
         return job
 
@@ -205,7 +210,7 @@ class JobManager:
         if job is None:
             self.logger.warning("Dropped write to job %s: fence is held by another delivery.", job_id)
             raise FenceLost(f"Fence lost on job {job_id}")
-        data = json.loads(job.model_dump_json())
+        data = to_info(job).model_dump(mode="json")
         await self.log(job_id, "update", data)
         completing = bool(fields_set) and fields_set.get("status") == "complete"
         if completing:
@@ -216,7 +221,7 @@ class JobManager:
     async def update_unfenced(self, job_id: uuid.UUID, fields_set: dict[str, Any] | None = None, fields_unset: list[str] | None = None):
         job = await self._apply({"id": str(job_id)}, fields_set, fields_unset)
         if job:
-            await self._append(job_id, "update", json.loads(job.model_dump_json()))
+            await self._append(job_id, "update", to_info(job).model_dump(mode="json"))
 
     async def get(self, job_id: uuid.UUID) -> JobDetail | None:
         doc = await self.collection.find_one({"id": str(job_id)})
@@ -249,7 +254,7 @@ class JobManager:
         result = await self.collection.delete_one(query)
         if result.deleted_count == 0:
             return False
-        await self._append(job.id, "terminate", json.loads(job.model_copy(update={"status": "error"}).model_dump_json()))
+        await self._append(job.id, "terminate", to_info(job.model_copy(update={"status": "error"})).model_dump(mode="json"))
         # terminate rows expire by TTL, so seq restarts only then
         await self.log_collection.delete_many({"job_id": str(job.id), "type": {"$ne": "terminate"}})
         return True

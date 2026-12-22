@@ -130,3 +130,13 @@ async def test_subscriber_gets_each_later_notification_once(make):
         await asyncio.wait_for(anext(late), 0.2)
     await early.aclose()
     await late.aclose()
+
+
+async def test_unreadable_dead_letter_is_dropped_and_does_not_block_the_next(make):
+    broker = await make()
+    for msg_id, body in (("bad", "{"), ("good", job().model_dump_json())):
+        await broker._jobs.insert_one({"queue": QUEUE, "msg_id": msg_id, "body": body, "delivered": 2, "dead": True})
+    dead = broker.dead_letters(QUEUE)
+    assert (await asyncio.wait_for(anext(dead), 1)).message == job()
+    await dead.aclose()
+    assert await broker._jobs.count_documents({"msg_id": "bad"}) == 0

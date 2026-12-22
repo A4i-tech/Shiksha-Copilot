@@ -1,13 +1,18 @@
 import asyncio
 import contextlib
+import json
 import os
 import time
 import uuid
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
 
 import pytest
 
+from app.config import settings
 from app.messaging.consumer import RetryAfter
+from app.routers.presentation import events_handle, retry_job
 from app.services.presentation.job import FenceLost, JobCancelled, JobManager, lease_owner
 
 pytestmark = pytest.mark.integration
@@ -257,3 +262,39 @@ async def test_pending_count_ignores_a_job_with_a_cancel_request(jobs):
     await jobs.claim(cancelled.id, "f1")
     await jobs.request_cancel(cancelled)
     assert await jobs.get_pending_count("0" * 24) == 1
+
+
+async def test_claim_fails_a_job_that_keeps_killing_its_worker(jobs):
+    job = await create(jobs)
+    stale = {"$set": {"lease_at": datetime.now(timezone.utc) - timedelta(days=1)}}
+    await jobs.claim(job.id, "f0")
+    for i in range(1, settings.pres_max_deliver):
+        await jobs.collection.update_one({"id": str(job.id)}, stale)
+        assert await jobs.claim(job.id, f"f{i}")
+    await jobs.collection.update_one({"id": str(job.id)}, stale)
+    assert await jobs.claim(job.id, "last") is None
+    failed = await jobs.get(job.id)
+    assert failed.metadata["error"]["attempting_recovery"] is False and failed.lease_owner is None
+
+    await retry_job(job.user_id, job.id, SimpleNamespace(jobs=jobs), AsyncMock())
+    await jobs.claim(job.id, "g0")
+    await jobs.collection.update_one({"id": str(job.id)}, stale)
+    assert await jobs.claim(job.id, "g1")
+
+
+async def test_event_stream_payloads_carry_the_phase(jobs):
+    job = await create(jobs)
+
+    async def snapshot():
+        response = await events_handle(None, job.user_id, job.id, SimpleNamespace(jobs=jobs))
+        chunk = await anext(response.body_iterator)
+        await response.body_iterator.aclose()
+        return json.loads(chunk.removeprefix("data: "))["data"]["phase"]
+
+    assert await snapshot() == "queued"
+    await jobs.claim(job.id, "a")
+    assert await snapshot() == "running"  # claim writes no log row
+    with fenced("a"):
+        await jobs.update(job.id, {"message": "x"})
+        await jobs.update(job.id, {"status": "complete"})
+    assert [e.data["phase"] for e in await jobs.logs_after(job.id, 0)] == ["queued", "running", "complete", "complete"]
