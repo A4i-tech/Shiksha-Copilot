@@ -16,6 +16,7 @@ jobs:
     with:
       publish_staging: ${{ github.event_name == 'push' && github.ref_name == 'a4i/staging' }}
       publish_latest: ${{ github.event_name == 'push' && github.ref_name == 'a4i/main' }}
+      publish_prod: ${{ github.event_name == 'push' && github.ref_name == 'a4i/main' }}
       update_cov_badge: ${{ github.event_name == 'push' && github.ref_name == 'a4i/main' }}
 
   ci-backend:
@@ -24,6 +25,7 @@ jobs:
     with:
       publish_staging: ${{ github.event_name == 'push' && github.ref_name == 'a4i/staging' }}
       publish_latest: ${{ github.event_name == 'push' && github.ref_name == 'a4i/main' }}
+      publish_prod: ${{ github.event_name == 'push' && github.ref_name == 'a4i/main' }}
       update_cov_badge: ${{ github.event_name == 'push' && github.ref_name == 'a4i/main' }}
 
   ci-frontend:
@@ -32,6 +34,14 @@ jobs:
     with:
       publish_staging: ${{ github.event_name == 'push' && github.ref_name == 'a4i/staging' }}
       publish_latest: ${{ github.event_name == 'push' && github.ref_name == 'a4i/main' }}
+      publish_prod: ${{ github.event_name == 'push' && github.ref_name == 'a4i/main' }}
+
+  ci-workflow:
+    uses: ./.github/workflows/ci-workflow.yaml
+    with:
+      publish_staging: ${{ github.event_name == 'push' && github.ref_name == 'a4i/staging' }}
+      publish_latest: ${{ github.event_name == 'push' && github.ref_name == 'a4i/main' }}
+      publish_prod: ${{ github.event_name == 'push' && github.ref_name == 'a4i/main' }}
 
   shiksha-coverage-summary:
     needs: [ci-api, ci-backend]
@@ -260,7 +270,7 @@ jobs:
   notify:
     runs-on: ubuntu-latest
     if: ${{ always() && github.event_name == 'push' && (github.ref_name == 'a4i/main' || github.ref_name == 'a4i/staging') }}
-    needs: [ci-frontend, ci-api, ci-backend, health-check, cd-api-prod, cd-backend-prod, cd-frontend-prod, accessibility-tests, regression-tests, performance-tests, integration-backend]
+    needs: [ci-frontend, ci-api, ci-backend, ci-workflow, health-check, cd-api-prod, cd-backend-prod, cd-frontend-prod, accessibility-tests, regression-tests, performance-tests, integration-backend]
     timeout-minutes: 10
     steps:
       - name: Checkout

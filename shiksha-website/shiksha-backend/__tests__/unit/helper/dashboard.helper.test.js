@@ -14,8 +14,13 @@ describe("resolveDashboard", () => {
   afterEach(() => jest.restoreAllMocks());
 
   it("picks the board that exactly matches the grants", () => {
-    expect(resolveDashboard(["a", "b"], [board("x", ["a", "b"]), board("y", ["a"])])).toEqual({ desktopUuid: "x", mobileUuid: null });
+    expect(resolveDashboard(["a", "b"], [board("x", ["a", "b"]), board("y", ["a"])])).toEqual({ desktopUuid: "x", mobileUuid: null, chartKeys: ["a", "b"] });
     expect(console.warn).not.toHaveBeenCalled();
+  });
+
+  it("returns the chart keys of the board, not the charts the user holds", () => {
+    const result = resolveDashboard(["a", "b", "c"], [board("small", ["a", "b"])]);
+    expect(result.chartKeys).toEqual(["a", "b"]);
   });
 
   it("picks the largest subset and warns about charts the board lacks", () => {

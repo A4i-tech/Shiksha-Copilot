@@ -98,8 +98,17 @@ export const ANSWER_TYPE_OPTIONS: ContentSelectOption[] = [
   { value: 'GRAMMAR_EDITING', label: 'Grammar: Identify and correct the error' },
 ];
 
+const NEW_CHAPTER_NAME_FIELD: ContentField = {
+  field: 'chapterName',
+  label: 'New chapter name',
+  type: 'text',
+  createOnly: true,
+  placeholder: 'Only if the chapter is not in the list',
+  hint: 'Pick a chapter, or type a name to create it. Board, medium, class and subject are needed to create it.',
+};
+
 export const CURATOR_HIDDEN_FIELDS = [
-  'chapterId', 'chapter', 'class', 'board', 'medium', 'subject',
+  'chapterId', 'chapterName', 'chapter', 'class', 'board', 'medium', 'subject',
   'name', 'lessonName', 'subTopics', 'isAll',
   'instructionSet', 'checkList', 'documents', 'interactOutput', 'extractedResources', 'additionalResources',
 ];
@@ -151,6 +160,8 @@ export interface ContentEntityConfig {
   canCreate?: boolean;
   /** the list page shows the JSON upload of many records */
   canBulkUpload?: boolean;
+  /** the admin can approve a draft record of this entity */
+  approvesDraft?: boolean;
 }
 
 export const CONTENT_ENTITIES: ContentEntityConfig[] = [
@@ -217,6 +228,7 @@ export const CONTENT_ENTITIES: ContentEntityConfig[] = [
   },
   {
     key: 'lesson-plans',
+    approvesDraft: true,
     segment: 'lesson-plans',
     label: 'Lesson plans',
     singular: 'Lesson plan',
@@ -236,17 +248,15 @@ export const CONTENT_ENTITIES: ContentEntityConfig[] = [
         label: 'Chapter',
         type: 'chapter-select',
         createOnly: true,
-        requiredOnCreate: true,
       },
+      NEW_CHAPTER_NAME_FIELD,
       { field: 'name', label: 'Name', type: 'text', requiredOnCreate: true, placeholder: 'Enter name' },
       { field: 'class', label: 'Class', type: 'number', requiredOnCreate: true, placeholder: 'Enter class, e.g. 8' },
       { field: 'board', label: 'Board', type: 'select', options: BOARD_OPTIONS, requiredOnCreate: true },
       { field: 'medium', label: 'Medium', type: 'select', options: MEDIUM_OPTIONS, requiredOnCreate: true },
-      { field: 'semester', label: 'Semester', type: 'text', requiredOnCreate: true, placeholder: 'Enter semester' },
+      { field: 'semester', label: 'Semester', type: 'text', placeholder: 'Enter semester' },
       { field: 'subject', label: 'Subject', type: 'text', requiredOnCreate: true, placeholder: 'Enter subject, e.g. Science' },
-      { field: 'teachingModel', label: 'Teaching model', type: 'list', placeholder: 'One teaching model per line' },
       { field: 'subTopics', label: 'Subtopics', type: 'list', placeholder: 'One subtopic per line' },
-      { field: 'learningOutcomes', label: 'Learning outcomes', type: 'json', curatorType: 'list', placeholder: 'One outcome per line' },
       { field: 'instructionSet', label: 'Instruction set', type: 'json' },
       { field: 'sections', label: 'Sections', type: 'json', curatorType: 'sections' },
       { field: 'checkList', label: 'Checklist', type: 'json' },
@@ -263,6 +273,7 @@ export const CONTENT_ENTITIES: ContentEntityConfig[] = [
   },
   {
     key: 'resources',
+    approvesDraft: true,
     segment: 'resources',
     label: 'Lesson resources',
     singular: 'Resource plan',
@@ -282,17 +293,16 @@ export const CONTENT_ENTITIES: ContentEntityConfig[] = [
         label: 'Chapter',
         type: 'chapter-select',
         createOnly: true,
-        requiredOnCreate: true,
       },
+      NEW_CHAPTER_NAME_FIELD,
       { field: 'lessonName', label: 'Name', type: 'text', requiredOnCreate: true, placeholder: 'Enter name' },
       { field: 'class', label: 'Class', type: 'number', placeholder: 'Enter class, e.g. 8' },
       { field: 'board', label: 'Board', type: 'select', options: BOARD_OPTIONS },
       { field: 'medium', label: 'Medium', type: 'select', options: MEDIUM_OPTIONS, requiredOnCreate: true },
       { field: 'levels', label: 'Level', type: 'text', placeholder: 'Enter level' },
-      { field: 'semester', label: 'Semester', type: 'text', requiredOnCreate: true, placeholder: 'Enter semester' },
+      { field: 'semester', label: 'Semester', type: 'text', placeholder: 'Enter semester' },
       { field: 'subject', label: 'Subject', type: 'text', placeholder: 'Enter subject, e.g. Science' },
       { field: 'subTopics', label: 'Subtopics', type: 'list', placeholder: 'One subtopic per line' },
-      { field: 'learningOutcomes', label: 'Learning outcomes', type: 'json', curatorType: 'list', placeholder: 'One outcome per line' },
       { field: 'resources', label: 'Resources', type: 'json', curatorType: 'sections' },
       {
         field: 'additionalResources',

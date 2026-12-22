@@ -797,14 +797,45 @@ describe("MasterLessonManager", () => {
       jest.restoreAllMocks();
     });
 
-    it("refuses to approve a lesson plan that is not ready for review, such as a draft", async () => {
+    it("approves a draft lesson plan straight to approved", async () => {
       jest.spyOn(MasterLesson, "findById").mockReturnValue({
         lean: jest.fn().mockResolvedValue({ ...reviewLessonPlan, status: "draft" }),
+      });
+      jest.spyOn(require("../../../models/chapter.model"), "findById").mockReturnValue({
+        lean: jest.fn().mockResolvedValue({ isDeleted: false }),
       });
 
       const result = await manager.approve({ params: { id: "lesson-1" } });
 
-      expect(result.success).toBe(false);
+      expect(result.success).toBe(true);
+      expect(MasterLesson.findOneAndUpdate).toHaveBeenCalledWith(
+        expect.objectContaining({ status: { $in: ["draft", "under_review"] } }),
+        expect.anything(),
+        expect.anything()
+      );
+    });
+
+    it("refuses to approve a draft lesson plan whose chapter is still a draft", async () => {
+      jest.spyOn(MasterLesson, "findById").mockReturnValue({
+        lean: jest.fn().mockResolvedValue({ ...reviewLessonPlan, status: "draft" }),
+      });
+      jest.spyOn(require("../../../models/chapter.model"), "findById").mockReturnValue({
+        lean: jest.fn().mockResolvedValue({ isDeleted: true, status: "draft" }),
+      });
+
+      const result = await manager.approve({ params: { id: "lesson-1" } });
+
+      expect(result.message).toMatch(/Approve the chapter first/);
+      expect(MasterLesson.findOneAndUpdate).not.toHaveBeenCalled();
+    });
+
+    it("refuses to approve an approved lesson plan", async () => {
+      jest.spyOn(MasterLesson, "findById").mockReturnValue({
+        lean: jest.fn().mockResolvedValue({ ...reviewLessonPlan, status: "approved" }),
+      });
+
+      const result = await manager.approve({ params: { id: "lesson-1" } });
+
       expect(result.message).toMatch(/cannot be approved/);
       expect(MasterLesson.findOneAndUpdate).not.toHaveBeenCalled();
     });

@@ -7,7 +7,11 @@ const dotenv = require("dotenv");
 dotenv.config();
 
 const appInsights = require("applicationinsights");
-appInsights.setup().start();
+const { requestContext, identitySpanProcessor, identityLogRecordProcessor } = require("./config/telemetry.identity");
+appInsights
+	.setup()
+	.setAzureMonitorOptions({ spanProcessors: [identitySpanProcessor], logRecordProcessors: [identityLogRecordProcessor] })
+	.start();
 appInsights.defaultClient.context.tags[appInsights.defaultClient.context.keys.cloudRole] = "shiksha-backend";
 
 const express = require("express");
@@ -21,6 +25,7 @@ const schoolRoutes = require("./routes/school.routes");
 const schoolClassRoutes = require("./routes/school.class.routes");
 const regionRoutes = require("./routes/region.routes");
 const authRoutes = require("./routes/auth.routes");
+const journeyRoutes = require("./routes/journey.routes");
 const contentActivityRoutes = require("./routes/content.activity.routes");
 const roleRoutes = require("./routes/role.routes");
 const presentationRoutes = require("./routes/presentation.routes");
@@ -52,6 +57,7 @@ const analyticsRoutes = require('./routes/analytics.routes.js');
 const app = express();
 app.disable("x-powered-by");
 app.set("trust proxy", 1); // trust Azure ingress/LB for HTTPS detection
+app.use(requestContext);
 
 const allowedOrigins = process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(",") : [/^http:\/\/localhost:\d+$/];
 app.use(cors({ origin: allowedOrigins, optionsSuccessStatus: 200 }));
@@ -73,6 +79,7 @@ app.use("/api", schoolRoutes);
 app.use("/api", schoolClassRoutes);
 app.use("/api", regionRoutes);
 app.use("/api", authRoutes);
+app.use("/api", journeyRoutes);
 app.use("/api", contentActivityRoutes);
 app.use("/api", roleRoutes);
 app.use("/api", resourceRoutes);

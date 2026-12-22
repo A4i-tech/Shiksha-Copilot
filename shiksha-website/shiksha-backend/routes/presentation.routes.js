@@ -5,6 +5,7 @@ const router = express.Router();
 const { isAuthenticated } = require("../middlewares/auth.js");
 const { createProxyMiddleware } = require("http-proxy-middleware");
 const { hasPermission } = require("../helper/permission.helper.js");
+const telemetry = require("../config/telemetry.identity");
 
 const createPresentationProxy = target => createProxyMiddleware({
 	target,
@@ -47,7 +48,7 @@ router.post("/presentation/events/token",
 		// generate runtime token usable to initiate SSE for 60s
 		const iv = crypto.randomBytes(12);
 		const cipher = crypto.createCipheriv("aes-256-gcm", RUNTIME_TOKEN_SECRET, iv);
-		const encrypted = Buffer.concat([cipher.update(JSON.stringify({path, exp: Date.now() + 60_000}), "utf8"), cipher.final()]);
+		const encrypted = Buffer.concat([cipher.update(JSON.stringify({path, uid: String(req.user._id), exp: Date.now() + 60_000}), "utf8"), cipher.final()]);
 		res.type("text/plain").send(Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString("base64url"));
 	},
 );
@@ -57,19 +58,21 @@ router.get(
 		// decrypt token to get path
 		const raw = Buffer.from(req.params.token, "base64url");
 
-		let path, exp;
+		let path, exp, uid;
 		try {
 			const iv = raw.subarray(0, 12);
 			const tag = raw.subarray(12, 28);
 			const encrypted = raw.subarray(28);
 			const decipher = crypto.createDecipheriv("aes-256-gcm", RUNTIME_TOKEN_SECRET, iv, { authTagLength: 16 });
 			decipher.setAuthTag(tag);
-			({path, exp} = JSON.parse(Buffer.concat([decipher.update(encrypted), decipher.final()]).toString("utf8")));
+			({path, exp, uid} = JSON.parse(Buffer.concat([decipher.update(encrypted), decipher.final()]).toString("utf8")));
 		} catch {
 			return res.sendStatus(400);
 		}
 		if (Date.now() > exp) return res.sendStatus(410);
 
+		// this route has no isAuthenticated; the server-issued token carries the user (absent in tokens issued before deploy)
+		if (uid) telemetry.setTelemetryUser(uid);
 		req.url = path;
 		next();
 	},
