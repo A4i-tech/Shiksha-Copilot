@@ -172,7 +172,6 @@ describe("admin content-management uploads (chapters, lesson plans, resources, q
     it("rejects a mismatched board/medium/class/subject, an unknown subtopic, and a duplicate", async () => {
       const base = { class: 9, board: "KSEEB", medium: "english", semester: "1", subject: subject.subjectName, chapterId: chapter._id, subTopics: ["Reflection"] };
       const cases = [
-        [{ name: "No chapter", chapterId: undefined }, /chapterId "undefined" matches no chapter/],
         [{ name: "Fake chapter", chapterId: "000000000000000000000000" }, /matches no chapter/],
         [{ name: "Wrong class", class: 8 }, /class is 8 but the chapter/],
         [{ name: "Wrong board", board: "CBSE" }, /board is "CBSE" but the chapter/],

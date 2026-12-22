@@ -68,8 +68,9 @@ async function main() {
     classDetails: [6, 8].map((standard) => ({ standard, girlsStrength: 10, boysStrength: 10, totalStrength: 20 })),
   })));
 
+  // One AI-only board (BSE-TG) so the question-paper wizard auto-selects it and uses the stubbed AI source, not LBA.
   const profile = { facilities: [], isProfileCompleted: true, classes: [{
-    board: "KSEEB", class: 8, medium: "english", subject: "Science", name: "Science 8A", sem: 1,
+    board: "BSE-TG", class: 10, medium: "english", subject: "Physical Science", name: "Physical Science 10A", sem: 1,
   }] };
   await User.create([
     { identity: { name: "CI Superuser", phone: need("SEED_SU_PHONE") }, otp: pin(need("SEED_SU_PIN")),
@@ -92,7 +93,19 @@ async function main() {
     medium: "english", standard: 8, board: "KSEEB", orderNumber: 1,
   });
 
-  const template = await LessonPlanTemplate.create({ name: "CI Template", workFlowId: "ci", model: "ci" });
+  const physics = await MasterSubject.create({
+    subjectName: "Physical Science", name: "Physical Science", sem: 1, boards: ["BSE-TG"],
+    applicableClasses: [{ board: "BSE-TG", classes: [10] }],
+  });
+  await Chapter.create({
+    subjectId: physics._id, topics: "Heat", subTopics: ["Conduction", "Convection"],
+    medium: "english", standard: 10, board: "BSE-TG", orderNumber: 1,
+  });
+
+  const template = await LessonPlanTemplate.create({
+    name: "CI Template", workFlowId: "ci", model: "ci",
+    sections: [{ id: "ci_section", title: "CI Section", mode: "ai", outputFormat: "text" }],
+  });
   for (const index of [1, 2, 3]) {
     const lesson = { templateId: template._id, class: 8, board: "KSEEB", medium: "english", subject: "Science", chapterId: chapter._id };
     const [source, generated] = await MasterLesson.create([
@@ -106,9 +119,10 @@ async function main() {
     await TeacherLessonPlan.create({
       teacherId: teacher._id, lessonId: generated._id, baseLessonId: source._id,
       isLesson: true, status: "completed", isGenerated: true, isCompleted: true,
+      sections: [{ id: "ci_section", title: "CI Section", content: "CI section text.", outputFormat: "text" }],
     });
   }
-  console.log("seeded: roles, school, 3 users, 3 lesson plans");
+  console.log("seeded: roles, school, 3 users, 3 lesson plans, class 10 Physical Science");
   await mongoose.disconnect();
 }
 
