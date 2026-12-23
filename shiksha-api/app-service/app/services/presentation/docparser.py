@@ -101,13 +101,11 @@ async def _actually_read_figures(storage: Storage, textbook: AsyncBufferedReader
     logger = logging.getLogger(__name__)
     sem = asyncio.Semaphore(caption_concurrency)
     tasks: list[asyncio.Task[FigureInfo | None]] = []
+    seen: set[str] = set()
 
     async def proc(page_text: str, figure_name: str, png: bytes):
         try:
-            storage_path = storage.path(out_dir, figure_name)
-            if await storage.exists(storage_path):
-                return None
-            await storage.write_bytes(storage_path, png)
+            await storage.write_bytes(storage.path(out_dir, figure_name), png)
             return await _caption(png, figure_name, page_text)
         finally:
             sem.release()
@@ -125,9 +123,13 @@ async def _actually_read_figures(storage: Storage, textbook: AsyncBufferedReader
                     logger.warning("Figure limit %d reached, skipping the rest of the document", settings.pres_max_figures)
                     break
                 figures, page_text = await _in_pdfium(_page_data, doc, index)
-                for png in figures[: settings.pres_max_figures - len(tasks)]:
+                for png in figures:
+                    name = '%d.png' % zlib.crc32(png)
+                    if name in seen or len(tasks) >= settings.pres_max_figures:
+                        continue
+                    seen.add(name)
                     await sem.acquire()
-                    tasks.append(tg.create_task(proc(page_text, '%d.png' % zlib.crc32(png), png)))
+                    tasks.append(tg.create_task(proc(page_text, name, png)))
     except ExceptionGroup as eg:
         for extra in eg.exceptions[1:]:
             logger.warning("Figure task failed", exc_info=extra)
@@ -152,7 +154,7 @@ async def read_figures(storage: Storage, textbook: AsyncBufferedReader, out_dir:
 
 def _to_markdown(data: bytes) -> str:
     with pdfium.PdfDocument(data) as doc:
-        return "\n\n".join(_page_text(page) for page in doc)
+        return "\n\n".join(_page_text(page) for page in doc).replace("\r\n", "\n")
 
 
 async def _transform(content: AsyncBufferedReader, mime: str) -> str | None:

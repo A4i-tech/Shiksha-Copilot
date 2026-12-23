@@ -59,12 +59,16 @@ async def lifespan(app: FastAPI):
             asyncio.create_task(_after_connect(connected, reap_dead_letters, broker, svc.jobs)),
             asyncio.create_task(_after_connect(connected, reconcile, broker, svc.jobs, every, every)),
         ]
+        run = None
         if settings.shiksha_role == "all":
-            tasks.append(asyncio.create_task(_after_connect(connected, run_jobs, svc, broker, stop)))
+            run = asyncio.create_task(_after_connect(connected, run_jobs, svc, broker, stop))
+            tasks.append(run)
         try:
             yield
         finally:
             stop.set()
+            if run and connected.is_set():
+                await asyncio.wait({run}, timeout=settings.pres_drain_seconds + 5)
             for task in tasks:
                 task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)

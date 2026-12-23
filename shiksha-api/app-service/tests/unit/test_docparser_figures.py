@@ -41,11 +41,12 @@ def make_text_pdf(pages: list[str]) -> bytes:
     doc = pdfium.PdfDocument.new()
     for text in pages:
         page = doc.new_page(612, 792)
-        obj = pdfium_c.FPDFPageObj_CreateTextObj(doc.raw, pdfium_c.FPDFText_LoadStandardFont(doc.raw, b"Helvetica"), 12)
-        utf16 = (ctypes.c_ushort * (len(text) + 1))(*map(ord, text), 0)
-        pdfium_c.FPDFText_SetText(obj, ctypes.cast(utf16, ctypes.POINTER(ctypes.c_ushort)))
-        pdfium_c.FPDFPageObj_Transform(obj, 1, 0, 0, 1, 72, 700)
-        pdfium_c.FPDFPage_InsertObject(page.raw, obj)
+        for n, line in enumerate(text.split("\n")):
+            obj = pdfium_c.FPDFPageObj_CreateTextObj(doc.raw, pdfium_c.FPDFText_LoadStandardFont(doc.raw, b"Helvetica"), 12)
+            utf16 = (ctypes.c_ushort * (len(line) + 1))(*map(ord, line), 0)
+            pdfium_c.FPDFText_SetText(obj, ctypes.cast(utf16, ctypes.POINTER(ctypes.c_ushort)))
+            pdfium_c.FPDFPageObj_Transform(obj, 1, 0, 0, 1, 72, 700 - 20 * n)
+            pdfium_c.FPDFPage_InsertObject(page.raw, obj)
         page.gen_content()
     buf = io.BytesIO()
     doc.save(buf)
@@ -53,7 +54,7 @@ def make_text_pdf(pages: list[str]) -> bytes:
 
 
 def test_markdown_is_the_page_text_joined_by_blank_lines():
-    assert docparser._to_markdown(make_text_pdf(["First page", "Second page"])) == "First page\n\nSecond page"
+    assert docparser._to_markdown(make_text_pdf(["First page\nSecond line", "Second page"])) == "First page\nSecond line\n\nSecond page"
 
 
 def make_vector_pdf(rects: list[tuple[float, float, float, float]], rotation: int = 0, cropbox: tuple[float, float, float, float] | None = None) -> bytes:
@@ -152,7 +153,7 @@ async def test_captions_never_exceed_the_concurrency(tmp_path, fake_caption):
 
 async def test_figure_limit_applies_inside_a_page(tmp_path, monkeypatch, fake_caption):
     monkeypatch.setattr(settings, "pres_max_figures", 2)
-    assert len(await read(tmp_path, make_vector_pdf([(40, 40, 200, 150), (300, 40, 200, 150), (40, 400, 200, 150)]))) == 2
+    assert len(await read(tmp_path, make_vector_pdf([(40, 40, 200, 150), (300, 40, 210, 150), (40, 400, 220, 150)]))) == 2
 
 
 async def test_an_invalid_pdf_gives_no_figures(tmp_path, fake_caption):
@@ -168,10 +169,11 @@ async def test_a_caption_error_reaches_the_caller_unwrapped(tmp_path, monkeypatc
         await read(tmp_path, make_image_pdf([(300, 200, (9, 0, 0))]))
 
 
-async def test_an_existing_figure_is_not_captioned_again(tmp_path, fake_caption):
-    pdf = make_image_pdf([(300, 200, (7, 7, 7))])
+async def test_a_leftover_png_is_captioned_and_a_repeated_figure_only_once(tmp_path, fake_caption):
+    pdf = make_image_pdf([(300, 200, (7, 7, 7))] * 2)
     assert len(await read(tmp_path, pdf)) == 1
-    assert await read(tmp_path, pdf) == []
+    assert len(await read(tmp_path, pdf)) == 1  # PNG left behind, no manifest
+    assert fake_caption["calls"] == 2
 
 
 @pytest.mark.parametrize("fails", [False, True])

@@ -44,6 +44,11 @@ A Dockerfile is present in the repository's root directory.
 ## Presentation job queue
 Presentation jobs run in a worker process. The API saves a job and publishes a message. Set `QUEUE_PROVIDER` to `mongo` (default), `nats` or `azure_storage_queue`. Set `SHIKSHA_ROLE=worker` on the worker. See `shiksha-api/app-service/README.md` for the settings of each provider.
 
+> **Upgrade warning:** The default `SHIKSHA_ROLE` is `api`. The `api` role runs no jobs. If you deploy with no environment change, every job stays queued.
+> Before you upgrade, do one of these steps:
+> - Set `SHIKSHA_ROLE=all` on the existing app.
+> - Deploy a second copy of the same image with `SHIKSHA_ROLE=worker`. Give it the same environment and the same blob storage.
+
 ## Evaluate the service
 Verify the service is running by visiting the `/health` endpoint or by executing `curl -s 'http://<your-url>/health' -H 'accept: application/json'`.
 You should receive:

@@ -167,15 +167,25 @@ async def test_unenqueued_returns_old_jobs_that_are_not_marked_enqueued(jobs):
     assert {j.id for j in await jobs.unenqueued(0.01)} == {old.id, legacy.id}
 
 
-async def test_orphaned_returns_claimed_jobs_with_no_recent_log_row(jobs):
-    stale, fresh, _free = await create(jobs), await create(jobs), await create(jobs)
-    await jobs.claim(stale.id, "a")
-    await jobs.claim(fresh.id, "b")
+async def test_orphaned_returns_claimed_jobs_with_a_stale_or_missing_lease(jobs):
+    stale, legacy, fresh, _free = [await create(jobs) for _ in range(4)]
+    for job in (stale, legacy, fresh):
+        await jobs.claim(job.id, "a")
     old = datetime.now(timezone.utc) - timedelta(seconds=120)
-    await jobs.log_collection.update_many({"job_id": str(stale.id)}, {"$set": {"timestamp": old}})
-    assert [j.id for j in await jobs.orphaned(60)] == [stale.id]
-    await jobs.log_collection.delete_many({"job_id": str(fresh.id)})
-    assert {j.id for j in await jobs.orphaned(60)} == {stale.id, fresh.id}
+    await jobs.collection.update_one({"id": str(stale.id)}, {"$set": {"lease_at": old}})
+    await jobs.collection.update_one({"id": str(legacy.id)}, {"$unset": {"lease_at": 1}})
+    await jobs.log_collection.update_many({}, {"$set": {"timestamp": old}})
+    assert {j.id for j in await jobs.orphaned(60)} == {stale.id, legacy.id}
+
+
+async def test_fail_crashed_with_an_old_owner_leaves_a_reclaimed_job_alone(jobs):
+    job = await create(jobs)
+    await jobs.claim(job.id, "a")
+    await jobs.release(job.id, "a")
+    await jobs.claim(job.id, "b")
+    await jobs.fail_crashed(job.id, 4, "Stopped", "a")
+    kept = await jobs.get(job.id)
+    assert kept.lease_owner == "b" and kept.status != "error"
 
 
 async def test_fail_crashed_writes_a_permanent_error_without_a_fence(jobs):

@@ -65,10 +65,10 @@ class FakeJobs:
         self.idle_queued_args = stalled_for
         return self._idle_queued
 
-    async def fail_crashed(self, job_id, deliveries, message):
+    async def fail_crashed(self, job_id, deliveries, message, owner=None):
         if job_id in self.fail_for:
             raise RuntimeError("mongo is down")
-        self.events.append(("fail", job_id, deliveries, message))
+        self.events.append(("fail", job_id, deliveries, message, owner))
 
 
 class FakeBroker:
@@ -178,7 +178,7 @@ async def test_reap_dead_letters_fails_the_job_at_max_deliver():
     task = asyncio.create_task(pc.reap_dead_letters(broker, jobs))
     await until(lambda: len(jobs.events) > 1)
     await stop(task)
-    assert jobs.events[1:] == [("fail", job.id, 3, "Stopped after 3 tries without finishing")]
+    assert jobs.events[1:] == [("fail", job.id, 3, "Stopped after 3 tries without finishing", None)]
 
 
 async def test_reap_dead_letters_goes_on_when_one_job_cannot_be_failed():
@@ -188,15 +188,16 @@ async def test_reap_dead_letters_goes_on_when_one_job_cannot_be_failed():
     task = asyncio.create_task(pc.reap_dead_letters(broker, jobs))
     await until(lambda: jobs.events)
     await stop(task)
-    assert jobs.events == [("fail", second.id, 3, "Stopped after 3 tries without finishing")]
+    assert jobs.events == [("fail", second.id, 3, "Stopped after 3 tries without finishing", None)]
 
 
 async def test_reconcile_publishes_unenqueued_and_fails_orphaned(monkeypatch):
     monkeypatch.setattr("app.services.presentation.consumer.settings.pres_max_deliver", 4)
     lost, stuck = make_job(), make_job()
+    stuck.lease_owner = "dead"
     jobs, broker = FakeJobs(unenqueued=[lost], orphaned=[stuck]), MemoryBroker()
     task = asyncio.create_task(pc.reconcile(broker, jobs, 60, 7))
-    fail = ("fail", stuck.id, 4, "Stopped because the worker stopped responding")
+    fail = ("fail", stuck.id, 4, "Stopped because the worker stopped responding", "dead")
     await until(lambda: fail in jobs.events)
     await stop(task)
     assert (await broker.fetch(pc.JOBS_QUEUE, 0.1)).message == message(lost)
@@ -302,3 +303,46 @@ async def test_delete_job_still_cancels_when_the_signal_fails():
     from app.routers.presentation import delete_job
     job = make_job()
     assert await delete_job(job.user_id, job.id, FakeService(CancelJobs(job)), NotifyBroker(fails=True))
+
+
+@pytest.mark.parametrize("drain, outcome", [(5, "completed"), (0.05, "handed back")])
+async def test_shutdown_with_role_all_does_not_cut_off_a_running_job(monkeypatch, tmp_path, drain, outcome):
+    from fastapi import FastAPI
+    from app.routers import presentation
+
+    class LifespanJobs(FakeJobs, contextlib.AbstractAsyncContextManager):
+        last_write = time.monotonic()
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *exc):
+            pass
+
+    class LifespanBroker(MemoryBroker):
+        async def connect(self):
+            pass
+
+        async def close(self):
+            pass
+
+    done = []
+
+    async def run():
+        await asyncio.sleep(0.2)
+        done.append(True)
+
+    job = make_job()
+    broker = LifespanBroker()
+    service = FakeService(LifespanJobs(claimed=job), run=run)
+    monkeypatch.setattr(settings, "shiksha_role", "all")
+    monkeypatch.setattr(settings, "pres_drain_seconds", drain)
+    monkeypatch.setattr(pc, "LIVENESS_FILE", tmp_path / "alive")
+    monkeypatch.setattr(presentation, "new_pres_svc", lambda: service)
+    monkeypatch.setattr(presentation, "make_broker", lambda: broker)
+    await broker.publish(pc.JOBS_QUEUE, message(job), msg_id=f"{job.id}:0")
+    async with presentation.lifespan(FastAPI()):
+        await until(lambda: service.seen)
+    again = await broker.fetch(pc.JOBS_QUEUE, 0.1)
+    assert ("completed" if done else "handed back" if again else "cut off") == outcome
+    assert (again is None) == bool(done)

@@ -157,7 +157,7 @@ async def reconcile(broker, jobs: JobManager, every: float, older_than: float) -
                 await _republish(broker, jobs, job, f"{job.id}:resched:{int(job.enqueued_at.timestamp())}")
             stale = settings.pres_stall_seconds + settings.pres_ack_wait_seconds * settings.pres_max_deliver
             for job in await jobs.orphaned(stale):
-                await jobs.fail_crashed(job.id, settings.pres_max_deliver, "Stopped because the worker stopped responding")
+                await jobs.fail_crashed(job.id, settings.pres_max_deliver, "Stopped because the worker stopped responding", job.lease_owner)
         except Exception:
             logger.exception("Reconcile pass failed. Retrying.")
         await asyncio.sleep(every)

@@ -89,7 +89,7 @@ class JobManager:
             {"$inc": {"crashes": 1}},
         )
         if doc and doc["crashes"] >= settings.pres_max_deliver:
-            await self.fail_crashed(job_id, doc["crashes"], f"Stopped after the worker died {doc['crashes']} times")
+            await self.fail_crashed(job_id, doc["crashes"], f"Stopped after the worker died {doc['crashes']} times", fence)
             return None
         doc = doc or await take({"lease_owner": None}, {})
         if doc is None:
@@ -133,15 +133,10 @@ class JobManager:
     async def orphaned(self, older_than_seconds: float) -> list[JobDetail]:
         cutoff = datetime.now(timezone.utc) - timedelta(seconds=older_than_seconds)
         cursor = self.collection.find(
-            {"lease_owner": {"$ne": None}, **_ACTIVE},
+            {"lease_owner": {"$ne": None}, **_ACTIVE, "$or": [{"lease_at": {"$exists": False}}, {"lease_at": {"$lt": cutoff}}]},
             limit=100,
         )
-        found = []
-        async for doc in cursor:
-            last = await self.log_collection.find_one({"job_id": doc["id"]}, sort=[("timestamp", DESCENDING)], projection=["timestamp"])
-            if last is None or last["timestamp"] < cutoff:
-                found.append(JobDetail(**doc))
-        return found
+        return [JobDetail(**doc) async for doc in cursor]
 
     async def retry_due(self, grace: float, stalled_for: float) -> list[JobDetail]:
         cursor = self.collection.find(
@@ -172,7 +167,7 @@ class JobManager:
         )
         return [JobDetail(**doc) async for doc in cursor]
 
-    async def fail_crashed(self, job_id: uuid.UUID, deliveries: int, message: str) -> None:
+    async def fail_crashed(self, job_id: uuid.UUID, deliveries: int, message: str, owner: str | None = None) -> None:
         job = await self.get(job_id)
         if job is None or job.status == "complete":
             return
@@ -180,7 +175,7 @@ class JobManager:
             await self.delete(job)
             return
         doc = await self._apply(
-            {"id": str(job_id), "status": {"$ne": "complete"}, "cancel_requested": {"$ne": True}},
+            {"id": str(job_id), "status": {"$ne": "complete"}, "cancel_requested": {"$ne": True}, "lease_owner": owner or job.lease_owner},
             error_fields(message, message, deliveries, time.time(), False),
             ["lease_owner"],
         )
