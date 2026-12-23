@@ -25,7 +25,7 @@ async function request(path, method, token, body) {
 }
 
 function expectSuccess(response) {
-  expect(response).toMatchObject({ status: 200 });
+  expect({ status: response.status, body: response.body }).toMatchObject({ status: 200 });
   if ("success" in response.body) expect(response.body.success).toBe(true);
   return response.body.data;
 }

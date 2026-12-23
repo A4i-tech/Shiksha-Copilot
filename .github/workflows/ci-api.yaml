@@ -147,6 +147,19 @@ jobs:
           cache-from: type=registry,ref=ghcr.io/a4i-tech/shiksha-copilot/api:buildcache
           cache-to: type=registry,ref=ghcr.io/a4i-tech/shiksha-copilot/api:buildcache,mode=max
 
+      - name: Save image for the kind test jobs
+        if: github.event_name != 'push' || github.ref_name != 'a4i/main'
+        run: docker save shiksha-api-local | gzip > "$RUNNER_TEMP/api-image.tar.gz"
+
+      - name: Upload image artifact
+        if: github.event_name != 'push' || github.ref_name != 'a4i/main'
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: api-image
+          path: ${{ runner.temp }}/api-image.tar.gz
+          retention-days: 1
+
       - name: Upload coverage reports
         if: always()
         uses: actions/upload-artifact@v4
