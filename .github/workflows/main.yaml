@@ -230,6 +230,8 @@ jobs:
       - name: Load test
         env:
           FRONTEND_URL: ${{ vars.KUBE_STAGING_FRONTEND_URL }}
+          TEST_USER_PHONE: ${{ secrets.TEST_USER_PHONE }}
+          TEST_USER_OTP: ${{ secrets.TEST_USER_OTP }}
         run: k6 run --summary-export=k6_summary.json tests/performance/load_test.js
       - name: Compare p95 with the previous night
         run: |
@@ -294,6 +296,8 @@ jobs:
           API_URL: ${{ needs.cd-api-prod.outputs['service-url'] }}
           BE_URL: ${{ (github.ref_name == 'a4i/staging' && vars.KUBE_STAGING_FRONTEND_URL) || needs.cd-backend-prod.outputs['service-url'] }}
           E2E_RES: ${{ needs.integration-backend.result }}
+          A11Y_RES: ${{ needs.accessibility-tests.result }}
+          PERF_RES: ${{ needs.performance-tests.result }}
           RUN_URL: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
         run: |
           python3 <<EOF
@@ -348,7 +352,8 @@ jobs:
           perf_desc = parse_k6_json('reports/performance/k6_summary.json')
 
           failures = [
-             os.environ.get('FE_RES'), os.environ.get('API_RES'), os.environ.get('BE_RES'), e2e_res
+             os.environ.get('FE_RES'), os.environ.get('API_RES'), os.environ.get('BE_RES'), e2e_res,
+             os.environ.get('A11Y_RES'), os.environ.get('PERF_RES')
           ]
           is_fail = 'failure' in failures or 'Fail' in regr_desc
           color = "Attention" if is_fail else "Good"

@@ -63,10 +63,12 @@ async function main() {
     name: `CI School ${district} ${block}`, schoolId: 0, boards: ["KSEEB"], state, zone, district, block, mediums: ["english"],
   }))).map((school, index) => ({ ...school, schoolId: 29000000001 + index })));
   const school = schools[0];
-  await SchoolClass.create(schools.map((item) => ({
-    schoolId: item._id, board: "KSEEB", medium: "english", start: 1, end: 10,
-    classDetails: [6, 8].map((standard) => ({ standard, girlsStrength: 10, boysStrength: 10, totalStrength: 20 })),
-  })));
+  const schoolClass = (item, board, standards) => ({
+    schoolId: item._id, board, medium: "english", start: 1, end: 10,
+    classDetails: standards.map((standard) => ({ standard, girlsStrength: 10, boysStrength: 10, totalStrength: 20 })),
+  });
+  // The profile API fails if the school has no class for a teacher class.
+  await SchoolClass.create([...schools.map((item) => schoolClass(item, "KSEEB", [6, 8])), schoolClass(school, "BSE-TG", [10])]);
 
   // One AI-only board (BSE-TG) so the question-paper wizard auto-selects it and uses the stubbed AI source, not LBA.
   const profile = { facilities: [], isProfileCompleted: true, classes: [{
