@@ -84,7 +84,7 @@ jobs:
 
   health-check:
     name: Health Check
-    # Prod only, staging CD notification is separate work.
+    # Prod only; staging uses health-check-staging.
     needs: [cd-frontend-prod, cd-api-prod, cd-backend-prod]
     if: |
       always() &&
@@ -95,45 +95,52 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Resolve URLs
-        id: urls
-        run: |
-          echo "frontend=${{ needs.cd-frontend-prod.outputs.page_url }}" >> $GITHUB_OUTPUT
-          echo "backend=${{ needs.cd-backend-prod.outputs['service-url'] }}" >> $GITHUB_OUTPUT
-          echo "api=${{ needs.cd-api-prod.outputs['service-url'] }}" >> $GITHUB_OUTPUT
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Verify Services
+        uses: ./.github/actions/verify-build
+        with:
+          expected-build: ${{ github.sha }}
+          deadline-seconds: 450
+          targets: |
+            Frontend=${{ needs.cd-frontend-prod.outputs.page_url }}/health.json
+            Backend=${{ needs.cd-backend-prod.outputs['service-url'] }}/health
+            API=${{ needs.cd-backend-prod.outputs['service-url'] }}/health-api
+
+  health-check-staging:
+    name: Health Check Staging
+    needs: [ci-frontend, ci-api, ci-backend]
+    if: |
+      github.event_name == 'push' && github.ref_name == 'a4i/staging' &&
+      needs.ci-frontend.result == 'success' &&
+      needs.ci-api.result == 'success' &&
+      needs.ci-backend.result == 'success'
+    runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Validate staging URL
+        id: url
         env:
-          EXPECTED_BUILD: ${{ github.sha }}
-          FRONTEND_URL: ${{ steps.urls.outputs.frontend }}
-          BACKEND_URL: ${{ steps.urls.outputs.backend }}
-          API_URL: ${{ steps.urls.outputs.api }}
+          BASE_URL: ${{ vars.KUBE_STAGING_FRONTEND_URL }}
         run: |
-          trap 'echo "Cancelled"; exit 1' TERM INT
+          [[ "$BASE_URL" =~ ^https?://[^/]+ ]] || { echo "::error::KUBE_STAGING_FRONTEND_URL missing or invalid"; exit 1; }
+          echo "base=${BASE_URL%/}" >> "$GITHUB_OUTPUT"
 
-          check_build() {
-            local name=$1 url=$2
-            local resp; resp=$(curl -sf --max-time 30 "$url") || { echo "FAIL $name unreachable"; return 1; }
-            local build=$(echo "$resp" | jq -r '.build // empty')
-            if [ "$build" = "$EXPECTED_BUILD" ]; then
-              echo "PASS $name"
-              return 0
-            fi
-            echo "FAIL $name build mismatch (got: '${build:-empty}', expected: '$EXPECTED_BUILD')"
-            return 1
-          }
-
-          for ((i=1; i<=30; i++)); do
-            echo "--- Attempt $i/30 ---"
-            check_build "Frontend" "$FRONTEND_URL/health.json" && \
-            check_build "Backend"  "$BACKEND_URL/health" && \
-            check_build "API"      "$BACKEND_URL/health-api" && \
-            { echo "All services on build $EXPECTED_BUILD"; exit 0; }
-            sleep 15 & wait $!
-          done
-
-          echo "Timed out waiting for build $EXPECTED_BUILD"
-          exit 1
+      - name: Verify Services
+        uses: ./.github/actions/verify-build
+        with:
+          expected-build: ${{ github.sha }}
+          deadline-seconds: 900
+          targets: |
+            Frontend=${{ steps.url.outputs.base }}/health.json
+            Backend=${{ steps.url.outputs.base }}/api/health
+            API=${{ steps.url.outputs.base }}/api/health-api
 
   regression-tests:
     name: Regression Tests
@@ -331,7 +338,7 @@ jobs:
   notify:
     runs-on: ubuntu-latest
     if: ${{ always() && github.event_name == 'push' && (github.ref_name == 'a4i/main' || github.ref_name == 'a4i/staging') }}
-    needs: [ci-frontend, ci-api, ci-backend, ci-workflow, health-check, cd-api-prod, cd-backend-prod, cd-frontend-prod, regression-tests, performance-tests, integration-backend]
+    needs: [ci-frontend, ci-api, ci-backend, ci-workflow, health-check, health-check-staging, cd-api-prod, cd-backend-prod, cd-frontend-prod, regression-tests, performance-tests, integration-backend]
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -349,12 +356,13 @@ jobs:
         id: status
         env:
           FE_RES: ${{ (github.ref_name == 'a4i/staging' && needs.ci-frontend.result) || needs.cd-frontend-prod.result }}
-          API_RES: ${{ needs.cd-api-prod.result }}
+          API_RES: ${{ (github.ref_name == 'a4i/staging' && needs.ci-api.result) || needs.cd-api-prod.result }}
           BE_RES: ${{ (github.ref_name == 'a4i/staging' && needs.ci-backend.result) || needs.cd-backend-prod.result }}
           FE_URL: ${{ (github.ref_name == 'a4i/staging' && vars.KUBE_STAGING_FRONTEND_URL) || needs.cd-frontend-prod.outputs.page_url }}
           API_URL: ${{ needs.cd-api-prod.outputs['service-url'] }}
           BE_URL: ${{ (github.ref_name == 'a4i/staging' && vars.KUBE_STAGING_FRONTEND_URL) || needs.cd-backend-prod.outputs['service-url'] }}
           E2E_RES: ${{ needs.integration-backend.result }}
+          HC_RES: ${{ (github.ref_name == 'a4i/staging' && needs.health-check-staging.result) || needs.health-check.result }}
           RUN_URL: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
         run: |
           python3 <<EOF
@@ -394,7 +402,10 @@ jobs:
           api_status = os.environ.get('API_RES') == 'success'
           be_status = os.environ.get('BE_RES') == 'success'
           e2e_res = os.environ.get('E2E_RES', 'skipped')
-          e2e_desc = "Pass" if e2e_res == 'success' else ("Skipped" if e2e_res == 'skipped' else f"Status: {e2e_res}")
+          def status_desc(res):
+              return "Pass" if res == 'success' else ("Skipped" if res == 'skipped' else f"Status: {res}")
+
+          e2e_desc = status_desc(e2e_res)
 
           def get_desc(status, res):
               if status: return "Deployed"
@@ -408,10 +419,12 @@ jobs:
           regr_desc = parse_pytest_csv('reports/regression/regression_report.csv')
           perf_desc = parse_k6_json('reports/performance/k6_summary.json')
 
+          hc_res = os.environ['HC_RES']
+
           failures = [
-             os.environ.get('FE_RES'), os.environ.get('API_RES'), os.environ.get('BE_RES'), e2e_res
+             os.environ.get('FE_RES'), os.environ.get('API_RES'), os.environ.get('BE_RES'), e2e_res, hc_res
           ]
-          is_fail = 'failure' in failures or 'Fail' in regr_desc
+          is_fail = 'failure' in failures or 'cancelled' in failures or 'Fail' in regr_desc
           color = "Attention" if is_fail else "Good"
           services = [
               {"name": "Frontend", "description": fe_desc, "url": os.environ.get('FE_URL', '')},
@@ -424,6 +437,7 @@ jobs:
           # Staging api is cluster-internal only, so no API row on staging pushes
           if os.environ.get('GITHUB_REF_NAME') == 'a4i/staging':
               services = [s for s in services if s["name"] != "API"]
+              services.append({"name": "Health Check (Staging)", "description": status_desc(hc_res), "url": os.environ['RUN_URL']})
 
           with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
               f.write(f"heading_color={color}\n")
