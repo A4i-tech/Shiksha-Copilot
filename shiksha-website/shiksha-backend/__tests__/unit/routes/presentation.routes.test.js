@@ -48,6 +48,7 @@ describe('presentation routes', () => {
     let seen;
     let realApp;
     let hasPermission;
+    let telemetry;
     const savedBase = process.env.LLM_API_BASE_URL;
 
     beforeAll(async () => {
@@ -61,7 +62,8 @@ describe('presentation routes', () => {
       jest.isolateModules(() => {
         jest.unmock('http-proxy-middleware');
         ({ hasPermission } = require('../../../helper/permission.helper.js'));
-        realApp = express().use(require('../../../routes/presentation.routes.js'));
+        telemetry = require('../../../config/telemetry.identity');
+        realApp = express().use(telemetry.requestContext).use(require('../../../routes/presentation.routes.js'));
       });
     });
 
@@ -95,6 +97,15 @@ describe('presentation routes', () => {
       expect(res.status).toBe(200);
       expect(seen).toHaveLength(1);
       expect(seen[0].method).toBe('POST');
+    });
+
+    it('tags the SSE request with the user carried by the events token', async () => {
+      const setTelemetryUser = jest.spyOn(telemetry, 'setTelemetryUser');
+      const { text: token } = await request(realApp).post('/presentation/events/token');
+      const res = await request(realApp).get(`/presentation/events/${token}`);
+      expect(res.status).toBe(200);
+      expect(setTelemetryUser).toHaveBeenCalledWith('user-b');
+      setTelemetryUser.mockRestore();
     });
 
     it('proxies a GET with the X-User-ID header', async () => {

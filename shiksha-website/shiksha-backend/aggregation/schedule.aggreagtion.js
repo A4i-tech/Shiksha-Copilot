@@ -388,7 +388,7 @@ class ScheduleAggregation {
 								{ $gte: [{ $dateFromString: { dateString: { $concat: [schedule.date, "T", schedule.toTime, ":00Z"] } } }, { $dateFromString: { dateString: { $concat: [{ $dateToString: { format: "%Y-%m-%d", date: "$scheduleDateTime.date", timezone: "UTC" } }, "T", "$scheduleDateTime.toTime", ":00Z"] } } }] }
 							  ]
 							},
-							// New condition: Overlapping where the new schedule is within the existing schedule
+							// Overlapping where the new schedule is within the existing schedule
 							{
 							  $and: [
 								{ $lt: [{ $dateFromString: { dateString: { $concat: [schedule.date, "T", schedule.fromTime, ":00Z"] } } }, { $dateFromString: { dateString: { $concat: [{ $dateToString: { format: "%Y-%m-%d", date: "$scheduleDateTime.date", timezone: "UTC" } }, "T", "$scheduleDateTime.toTime", ":00Z"] } } }] },
@@ -429,6 +429,7 @@ class ScheduleAggregation {
 				"Error --> ScheduleAggregation --> getParallelSchedules",
 				err
 			);
+			throw err;
 		}
 	}
 }

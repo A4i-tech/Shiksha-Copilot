@@ -349,6 +349,7 @@
   "Learning Outcomes cannot be empty": "ಕಲಿಕೆಯ ಫಲಿತಾಂಶಗಳು ಖಾಲಿಯಾಗಿರಬಾರದು",
   "Reset": "ಮರುಹೊಂದಿಸಿ",
   "Regenerate Lesson Plan": "ಪಾಠ ಯೋಜನೆಯನ್ನು ಮರುರಚಿಸಿ",
+  "You have reached the daily limit of 3 attempts to regenerating the lesson plan. Please try tomorrow": "ಪಾಠ ಯೋಜನೆಯನ್ನು ಮರುರಚಿಸಲು ನೀವು ದಿನಕ್ಕೆ 3 ಪ್ರಯತ್ನಗಳ ಮಿತಿಯನ್ನು ತಲುಪಿದ್ದೀರಿ. ದಯವಿಟ್ಟು ನಾಳೆ ಪ್ರಯತ್ನಿಸಿ",
   "Teacher Panel": "ಶಿಕ್ಷಕರ ಪ್ಯಾನಲ್",
   "Continue Editing": "ಸಂಪಾದನೆಯನ್ನು ಮುಂದುವರಿಸಿ",
   "Deselect \"None of the above\" to choose another option.": "ಇತರ ಆಯ್ಕೆಯನ್ನು ಆರಿಸಲು \"ಮೇಲಿನ ಯಾವುದೂ ಅಲ್ಲ\" ಆಯ್ಕೆಯನ್ನು ರದ್ದುಮಾಡಿ.",
@@ -1044,5 +1045,8 @@
   "Delete the selected teachers? They lose access to the app.": "ಆಯ್ದ ಶಿಕ್ಷಕರನ್ನು ಅಳಿಸಬೇಕೆ? ಅವರು ಆ್ಯಪ್ ಪ್ರವೇಶ ಕಳೆದುಕೊಳ್ಳುತ್ತಾರೆ.",
   "New school": "ಹೊಸ ಶಾಲೆ",
   "New status": "ಹೊಸ ಸ್ಥಿತಿ",
-  "No change": "ಬದಲಾವಣೆ ಇಲ್ಲ"
+  "No change": "ಬದಲಾವಣೆ ಇಲ್ಲ",
+  "New chapter name": "ಹೊಸ ಅಧ್ಯಾಯದ ಹೆಸರು",
+  "Only if the chapter is not in the list": "ಅಧ್ಯಾಯ ಪಟ್ಟಿಯಲ್ಲಿ ಇಲ್ಲದಿದ್ದರೆ ಮಾತ್ರ",
+  "Pick a chapter, or type a name to create it. Board, medium, class and subject are needed to create it.": "ಅಧ್ಯಾಯವನ್ನು ಆಯ್ಕೆಮಾಡಿ, ಅಥವಾ ರಚಿಸಲು ಹೆಸರನ್ನು ಟೈಪ್ ಮಾಡಿ. ರಚಿಸಲು ಬೋರ್ಡ್, ಮಾಧ್ಯಮ, ತರಗತಿ ಮತ್ತು ವಿಷಯ ಅಗತ್ಯ."
 }

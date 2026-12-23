@@ -25,6 +25,8 @@ const {
 	bulkUploadSchema: lessonPlanBulkUploadSchema,
 } = require("../validations/master.lesson.bulk.validation.js");
 
+const { chapterRefRow } = require("../validations/bulk.validation.helpers.js");
+const validateChapterRef = validateRequest(chapterRefRow);
 const validateLessonPlanBulkUpload = validateRequest(lessonPlanBulkUploadSchema);
 const {
 	validateMasterLessonUpdate,
@@ -87,6 +89,11 @@ function registerEntity(segment, controller, updateValidator) {
 // Custom 10mb body limit: a chapter file can hold up to 500 chapters, more than the default limit.
 const chapterUploadBody = express.json({ limit: "10mb" });
 
+const allowNewChapter = (req, _res, next) => {
+	req.createMissingChapter = true;
+	next();
+};
+
 router.post(
 	"/admin/content/chapters/bulk-upload",
 	chapterUploadBody,
@@ -141,6 +148,7 @@ router.post(
 router.post(
 	"/admin/content/lesson-plans/bulk-upload",
 	chapterUploadBody,
+	allowNewChapter,
 	validateLessonPlanBulkUpload,
 	asyncMiddleware(masterLessonController.adminBulkUpload.bind(masterLessonController))
 );
@@ -148,6 +156,8 @@ router.post(
 router.post(
 	"/admin/content/lesson-plans",
 	chapterUploadBody,
+	allowNewChapter,
+	validateChapterRef,
 	asyncMiddleware(masterLessonController.adminCreate.bind(masterLessonController))
 );
 
@@ -161,6 +171,7 @@ router.post(
 router.post(
 	"/admin/content/resources/bulk-upload",
 	chapterUploadBody,
+	allowNewChapter,
 	validateResourceBulkUpload,
 	asyncMiddleware(masterResourceController.bulkUpload.bind(masterResourceController))
 );
@@ -168,6 +179,8 @@ router.post(
 router.post(
 	"/admin/content/resources",
 	chapterUploadBody,
+	allowNewChapter,
+	validateChapterRef,
 	asyncMiddleware(masterResourceController.adminCreate.bind(masterResourceController))
 );
 
