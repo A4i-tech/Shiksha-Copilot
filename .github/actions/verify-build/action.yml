@@ -1,0 +1,55 @@
+name: Verify deployed build
+description: Poll health endpoints until each reports the expected build
+
+inputs:
+  expected-build:
+    required: true
+    description: Build id every target must report
+  targets:
+    required: true
+    description: One Name=URL per line
+  deadline-seconds:
+    required: false
+    default: "900"
+    description: Total time to keep polling
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        EXPECTED_BUILD: ${{ inputs.expected-build }}
+        TARGETS: ${{ inputs.targets }}
+        DEADLINE_SECONDS: ${{ inputs.deadline-seconds }}
+      run: |
+        trap 'echo "Cancelled"; exit 1' TERM INT
+        body=$(mktemp); err=$(mktemp)
+
+        check_build() {
+          local name=$1 url=$2 code build
+          code=$(curl -sS --max-time 10 -o "$body" -w '%{http_code}' "$url" 2>"$err") \
+            || { echo "FAIL $name: $(cat "$err")"; return 1; }
+          [ "$code" = 200 ] || { echo "FAIL $name: HTTP $code from $url"; return 1; }
+          build=$(jq -er '.build // empty' "$body" 2>"$err") \
+            || { echo "FAIL $name: no build in response from $url ($(head -c 100 "$err"))"; return 1; }
+          [ "$build" = "$EXPECTED_BUILD" ] || { echo "FAIL $name: build mismatch (got '$build', expected '$EXPECTED_BUILD')"; return 1; }
+          echo "PASS $name"
+        }
+
+        deadline=$((SECONDS + DEADLINE_SECONDS))
+        attempt=0
+        while true; do
+          attempt=$((attempt + 1))
+          echo "--- Attempt $attempt ---"
+          ok=1
+          while IFS='=' read -r name url; do
+            [ -n "$name" ] || continue
+            check_build "$name" "$url" || ok=0
+          done <<< "$TARGETS"
+          if [ "$ok" = 1 ]; then echo "All services on build $EXPECTED_BUILD"; exit 0; fi
+          [ "$SECONDS" -lt "$deadline" ] || break
+          sleep 15 & wait $!
+        done
+
+        echo "Timed out waiting for build $EXPECTED_BUILD"
+        exit 1

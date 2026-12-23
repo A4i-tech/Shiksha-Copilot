@@ -49,6 +49,7 @@ const teacherAbsentRoutes = require('./routes/teacher.absent.routes.js');
 const baselineSurveyRoutes = require('./routes/baselineSurvey.routes');
 const endlineSurveyRoutes = require('./routes/endlineSurvey.routes');
 const systemRoutes = require('./routes/system.routes.js');
+const healthRoutes = require('./routes/health.routes.js');
 const supersetRoutes = require('./routes/superset.routes.js');
 const adminContentRoutes = require('./routes/admin.content.routes.js');
 const curatorContentRoutes = require('./routes/curator.content.routes.js');
@@ -72,6 +73,8 @@ const PORT = process.env.PORT;
 dbService.connect().then((data) => console.log(data.message));
 
 app.use("/", systemRoutes);
+app.use("/", healthRoutes);
+app.use("/api", healthRoutes);
 app.use("/api", userRoutes);
 app.use("/api", masterLessonRoutes);
 app.use("/api", boardRoutes);
