@@ -7,6 +7,7 @@
     "test": "jest --runInBand",
     "test:coverage": "jest --coverage --runInBand",
     "test:unit": "jest __tests__/unit/ --runInBand",
+    "test:contract": "jest __tests__/contract/ --runInBand",
     "test:unit:coverage": "jest __tests__/unit/ --coverage --runInBand",
     "test:integration": "jest --config jest.integration.config.js --runInBand",
     "test:integration:coverage": "jest --config jest.integration.config.js --coverage --runInBand",
