@@ -2,7 +2,7 @@ import { Component, ElementRef, OnDestroy, OnInit, ViewChild } from '@angular/co
 import { CommonModule } from '@angular/common';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { Subject, Subscription } from 'rxjs';
-import { SupersetService, BlockDrillRow } from 'src/app/core/services/superset.service';
+import { AnalyticsService, BlockDrillRow } from 'src/app/core/services/analytics.service';
 import { environment } from 'src/environments/environment';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import type { EmbeddedDashboard } from '@superset-ui/embedded-sdk';
@@ -29,7 +29,7 @@ export class LeadersDashboardComponent implements OnInit, OnDestroy {
   drillError = '';
 
   get viewerLabel(): string {
-    const viewer = this.supersetService.viewer;
+    const viewer = this.analyticsService.viewer;
     if (!viewer) return '';
     const areas = viewer.global ? this.translate.instant('All regions') : viewer.areas.join('  |  ');
     const roles = viewer.roles.join(', ');
@@ -60,15 +60,15 @@ export class LeadersDashboardComponent implements OnInit, OnDestroy {
   private embedGen = 0;
 
   constructor(
-    private supersetService: SupersetService,
+    private analyticsService: AnalyticsService,
     private breakpointObserver: BreakpointObserver,
     private translate: TranslateService,
   ) {}
 
   private get dashboardUuid(): string {
     const isMobile = this.breakpointObserver.isMatched(MOBILE_BREAKPOINT);
-    const mobileUuid = this.supersetService.mobileDashboardUuid;
-    return (isMobile && mobileUuid) ? mobileUuid : this.supersetService.dashboardUuid;
+    const mobileUuid = this.analyticsService.mobileDashboardUuid;
+    return (isMobile && mobileUuid) ? mobileUuid : this.analyticsService.dashboardUuid;
   }
 
   async ngOnInit() {
@@ -77,7 +77,7 @@ export class LeadersDashboardComponent implements OnInit, OnDestroy {
       this.loading = false;
       return;
     }
-    this.supersetService.getSyncStatus().then(t => this.lastSyncAt = t).catch((err) => console.warn('[SyncStatus]', err));
+    this.analyticsService.getSyncStatus().then(t => this.lastSyncAt = t).catch((err) => console.warn('[SyncStatus]', err));
     await this.doEmbed();
     if (this.destroyed) return;
 
@@ -133,7 +133,7 @@ export class LeadersDashboardComponent implements OnInit, OnDestroy {
       // Fetch first token — also populates UUIDs in service as a side effect. Kept in a
       // call-local closure (not a service field) so overlapping doEmbed() calls can't steal
       // or clobber each other's token.
-      let primedToken: string | null = await this.supersetService.getGuestToken(this.destroy$);
+      let primedToken: string | null = await this.analyticsService.getGuestToken(this.destroy$);
       if (this.destroyed || gen !== this.embedGen) return;
       const uuid = this.dashboardUuid;
       if (!uuid) {
@@ -147,7 +147,7 @@ export class LeadersDashboardComponent implements OnInit, OnDestroy {
       const { embedDashboard } = await import('@superset-ui/embedded-sdk');
       const embed = await embedDashboard({
         id: uuid,
-        supersetDomain: this.supersetService.supersetUrl,
+        supersetDomain: this.analyticsService.supersetUrl,
         mountPoint: this.mountPoint.nativeElement,
         // Superset rejects the embed with a 403 when the request carries no Referer. A host that sends
         // Referrer-Policy: same-origin strips it on this cross-origin iframe, so set it for the iframe itself.
@@ -158,7 +158,7 @@ export class LeadersDashboardComponent implements OnInit, OnDestroy {
             primedToken = null;
             return Promise.resolve(token);
           }
-          return this.supersetService.getGuestToken(this.destroy$);
+          return this.analyticsService.getGuestToken(this.destroy$);
         },
         dashboardUiConfig: {
           hideTitle: true,
@@ -241,7 +241,7 @@ export class LeadersDashboardComponent implements OnInit, OnDestroy {
     this.drillBlocks = [];
     this.drillLoading = true;
     this.drillError = '';
-    this.supersetService.getDistrictDrillData(districtName)
+    this.analyticsService.getDistrictDrillData(districtName)
       .then(res => {
         this.drillBlocks = res.blocks;
         this.drillLoading = false;

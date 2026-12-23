@@ -1,4 +1,4 @@
-jest.mock("../../../helper/superset.helper.js", () => ({ supersetGet: jest.fn() }));
+jest.mock("../../../services/analytics.service.js", () => ({ restGet: jest.fn() }));
 jest.mock("../../../helper/dashboard.boards.js", () => ({ ...jest.requireActual("../../../helper/dashboard.boards.js"), saveBoard: jest.fn() }));
 
 const CHARTS = require("../../../config/analytics.charts.json");
@@ -6,14 +6,14 @@ const CHARTS = require("../../../config/analytics.charts.json");
 
 describe("dashboard sync", () => {
   let sync;
-  let supersetGet;
+  let restGet;
   let saveBoard;
 
   beforeEach(() => {
     jest.resetModules();
     jest.spyOn(console, "warn").mockImplementation(() => {});
     jest.spyOn(console, "error").mockImplementation(() => {});
-    ({ supersetGet } = require("../../../helper/superset.helper.js"));
+    ({ restGet } = require("../../../services/analytics.service.js"));
     ({ saveBoard } = require("../../../helper/dashboard.boards.js"));
     sync = require("../../../helper/dashboard.sync");
   });
@@ -45,7 +45,7 @@ describe("dashboard sync", () => {
       6: { slug: "board-twin-mobile", charts: [keys[0]], uuid: "twin-m" },
     };
     beforeEach(() => {
-      supersetGet.mockImplementation(async (path) => {
+      restGet.mockImplementation(async (path) => {
         if (path.startsWith("/dashboard/?q=")) return Object.entries(dashboards).map(([id, d]) => ({ id: Number(id), slug: d.slug }));
         const [, id, kind] = path.match(/^\/dashboard\/(\d+)\/(charts|embedded)$/);
         const d = dashboards[id];
@@ -68,22 +68,22 @@ describe("dashboard sync", () => {
     });
 
     it("runs once inside the throttle window and does not throw when Superset fails", async () => {
-      supersetGet.mockRejectedValue(new Error("Superset down"));
+      restGet.mockRejectedValue(new Error("Superset down"));
       await sync.refreshBoards();
       await sync.refreshBoards();
-      expect(supersetGet).toHaveBeenCalledTimes(1);
+      expect(restGet).toHaveBeenCalledTimes(1);
     });
 
     it("lets the retry path run a minute after a failed run, not sooner", async () => {
       const now = jest.spyOn(Date, "now").mockReturnValue(1_000_000_000);
-      supersetGet.mockRejectedValue(new Error("Superset down"));
+      restGet.mockRejectedValue(new Error("Superset down"));
       await sync.refreshBoards();
       now.mockReturnValue(1_000_000_000 + 30_000);
       await sync.refreshBoards(true);
-      expect(supersetGet).toHaveBeenCalledTimes(1);
+      expect(restGet).toHaveBeenCalledTimes(1);
       now.mockReturnValue(1_000_000_000 + 61_000);
       await sync.refreshBoards(true);
-      expect(supersetGet).toHaveBeenCalledTimes(2);
+      expect(restGet).toHaveBeenCalledTimes(2);
     });
   });
 });
