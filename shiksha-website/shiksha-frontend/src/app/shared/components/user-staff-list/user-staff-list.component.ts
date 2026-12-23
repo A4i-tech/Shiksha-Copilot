@@ -4,7 +4,7 @@ import { UploadLimitsService } from 'src/app/core/services/upload-limits.service
 import { ActivatedRoute, Router } from '@angular/router';
 import { Subscription, Subject, debounceTime, distinctUntilChanged, Observable, forkJoin, finalize } from 'rxjs';
 import { UtilityService } from 'src/app/core/services/utility.service';
-import { UserManagementService } from 'src/app/view/admin/user-management/user-management.service';
+import { UserManagementService, SchoolListResponse } from 'src/app/view/admin/user-management/user-management.service';
 import { DropDownConfig } from '../../interfaces/dropdown.interface';
 import { StaffUserCommonService } from '../../services/staff-user-common.service';
 import { BULK_UPLOAD_FILE_TYPES } from '../../utility/constant.util';
@@ -152,6 +152,12 @@ export class UserStaffListComponent implements OnInit,AfterViewInit{
   private selectedNames = new Map<string, string>();
   submittingRole = false;
   showRoleDialog = false;
+  bulkDialog: 'delete' | 'edit' | null = null;
+  editSchoolControl = new FormControl<string | null>(null);
+  editStatusControl = new FormControl<boolean | null>(null);
+  bulkSchoolOptions: { _id: string; name: string }[] = [];
+  bulkSchoolsLoading = false;
+  private bulkSchoolSubscription?: Subscription;
   roleUploadMode = false;
   roleControl = new FormControl<string | null>(null);
   readonly defaultInstructions = [
@@ -474,6 +480,14 @@ export class UserStaffListComponent implements OnInit,AfterViewInit{
     return this.utility.hasPermission(['role.assign']);
   }
 
+  get canBulkEdit(): boolean {
+    return this.canAssignRole || this.canChangeStatus;
+  }
+
+  get canChangeStatus(): boolean {
+    return this.utility.hasPermission(['user.delete']);
+  }
+
   get allPageSelected(): boolean {
     return this.usersList.length > 0 && this.usersList.every((item) => this.selectedIds.has(item._id));
   }
@@ -498,8 +512,60 @@ export class UserStaffListComponent implements OnInit,AfterViewInit{
   }
 
   @HostListener('document:keydown.escape')
-  closeRoleDialog() {
+  closeDialogs() {
     this.showRoleDialog = false;
+    this.bulkDialog = null;
+    this.bulkSchoolSubscription?.unsubscribe();
+    this.bulkSchoolsLoading = false;
+  }
+
+  openBulkDialog(kind: 'delete' | 'edit') {
+    this.editSchoolControl.reset();
+    this.editStatusControl.reset();
+    this.bulkDialog = kind;
+    this.bulkSchoolOptions = [];
+    this.bulkSchoolsLoading = false;
+    this.bulkSchoolSubscription?.unsubscribe();
+    if (kind === 'edit' && this.canAssignRole) {
+      this.bulkSchoolsLoading = true;
+      this.bulkSchoolSubscription = this.userManagementService.getSchoolList(false, undefined, 0).subscribe({
+        next: (res: SchoolListResponse) => {
+          this.bulkSchoolOptions = res.data.results;
+          this.bulkSchoolsLoading = false;
+        },
+        error: (err) => {
+          this.bulkSchoolsLoading = false;
+          this.utility.handleError(err);
+        },
+      });
+    }
+  }
+
+  confirmBulk() {
+    const ids = [...this.selectedIds];
+    let request;
+    if (this.bulkDialog === 'delete') {
+      request = this.commonStaffUserService.bulkDelete(ids);
+    } else {
+      const schoolId = this.editSchoolControl.value;
+      const status = this.editStatusControl.value;
+      request = this.commonStaffUserService.bulkEdit(ids, { ...(schoolId && { schoolId }), ...(status !== null && { isActive: status }) });
+    }
+    this.submittingRole = true;
+    request.pipe(finalize(() => (this.submittingRole = false))).subscribe({
+      next: (res) => {
+        this.reportBulkResult(res);
+        this.bulkDialog = null;
+        this.getUsersList(this.filterObj);
+      },
+      error: (err) => this.utility.handleError(err),
+    });
+  }
+
+  private reportBulkResult(res: { message: string; data: { failed: { userId: string; message: string }[] } }) {
+    const details = res.data.failed.map((f) => `${this.selectedNames.get(f.userId)}: ${f.message}`).join('; ');
+    if (res.data.failed.length) this.utility.showWarning(`${res.message} ${details}`);
+    else this.utility.showSuccess(res.message);
   }
 
   confirmRoleChange() {
@@ -508,9 +574,7 @@ export class UserStaffListComponent implements OnInit,AfterViewInit{
     this.submittingRole = true;
     this.commonStaffUserService.bulkChangeRole([...this.selectedIds], roleId).pipe(finalize(() => (this.submittingRole = false))).subscribe({
       next: (res) => {
-        const details = res.data.failed.map((f: { userId: string; message: string }) => `${this.selectedNames.get(f.userId)}: ${f.message}`).join('; ');
-        if (res.data.failed.length) this.utility.showWarning(`${res.message} ${details}`);
-        else this.utility.showSuccess(res.message);
+        this.reportBulkResult(res);
         this.showRoleDialog = false;
         this.getUsersList(this.filterObj);
       },
@@ -844,6 +908,8 @@ export class UserStaffListComponent implements OnInit,AfterViewInit{
     if(this.nonPaginationSubscription){
       this.nonPaginationSubscription.unsubscribe()
     }
+
+    this.bulkSchoolSubscription?.unsubscribe();
   }
 
 }
