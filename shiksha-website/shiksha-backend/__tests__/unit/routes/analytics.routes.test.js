@@ -13,7 +13,8 @@ jest.mock('../../../middlewares/auth.js', () => ({
     next();
   },
   requirePermission: () => (req, res, next) => next(),
-  requireUnscopedPermission: () => (req, res, next) => {
+  requireUnscopedPermission: (permission) => (req, res, next) => {
+    global.testUnscopedPermission = permission;
     if (global.testBlockUnscoped) return res.status(403).json({ success: false, message: 'Access Denied!' });
     next();
   },
@@ -426,6 +427,12 @@ describe('analytics routes', () => {
       desktopUuid: '3f2b8c1e-4d5a-4b6c-8d7e-9f0a1b2c3d4e',
       mobileUuid: '7a1d2c3b-4e5f-4a6b-9c8d-0e1f2a3b4c5d',
     };
+
+    it('is guarded by unscoped role.manage', async () => {
+      await request(app).put('/api/superset/boards').send(validBoard);
+
+      expect(global.testUnscopedPermission).toBe('role.manage');
+    });
 
     it('rejects a caller without unscoped role.manage with 403', async () => {
       global.testBlockUnscoped = true;
