@@ -1,5 +1,4 @@
-// Golden values captured from buildRlsClause() as it was in routes/superset.routes.js before the analytics refactor (issue #769).
-// They pin the row-level-security SQL of the leaders dashboard: any change to this text changes what a viewer can read.
+// Golden values of the row-level-security SQL: any change to this text changes what a viewer can read.
 const { sql, buildRlsClause } = require("../../../helper/analytics.rls.helper.js");
 
 const LOC = { state: "Telangana", zone: "Zone 1", district: "Vikarabad", block: "Bantwaram" };
@@ -153,7 +152,6 @@ describe("buildRlsClause()", () => {
   });
 });
 
-// Captured from the district-drill query text in routes/superset.routes.js before the refactor.
 describe("buildDistrictDrillSql()", () => {
   const { buildDistrictDrillSql } = require("../../../helper/analytics.rls.helper.js");
   const golden = require("./fixtures/analytics.drill.golden.json");

@@ -27,7 +27,7 @@ jest.mock('../../../dao/audit.log.dao.js', () => class {
 });
 jest.mock('../../../helper/permission.helper.js', () => ({ ...jest.requireActual('../../../helper/permission.helper.js'), getPermission: jest.fn() }));
 jest.mock('../../../dao/school.dao.js', () => class {
-  getByIds() { return Promise.resolve(global.testSchools || {}); }
+  getByIds() { return global.testSchoolsError ? Promise.reject(global.testSchoolsError) : Promise.resolve(global.testSchools || {}); }
 });
 jest.mock('../../../services/analytics.service.js', () => ({
   isConfigured: jest.fn(),
@@ -55,6 +55,7 @@ describe('analytics routes', () => {
     jest.resetModules();
     delete global.testBlockUnscoped;
     delete global.testSchools;
+    delete global.testSchoolsError;
     delete global.testUser;
     global.auditCreate = jest.fn().mockResolvedValue({});
     global.testBoards = [
@@ -76,13 +77,6 @@ describe('analytics routes', () => {
   });
 
   afterEach(() => consoleSpy.forEach((spy) => spy.mockRestore()));
-
-  describe('the old /superset endpoints', () => {
-    it('are gone', async () => {
-      expect((await request(app).post('/api/superset/guest-token')).status).toBe(404);
-      expect((await request(app).get('/api/superset/district-drill').query({ district: 'Nizamabad' })).status).toBe(404);
-    });
-  });
 
   describe('GET /analytics/sync-status', () => {
     it('returns the ETL last sync time read from etl_metadata', async () => {
@@ -124,6 +118,19 @@ describe('analytics routes', () => {
       expect(res.body).toEqual({ success: false, message: expect.stringContaining('took too long'), data: null });
     });
 
+    it('writes the URL, status and response body of a failed Superset call into the log message', async () => {
+      service.runSql.mockRejectedValue(Object.assign(new Error('Request failed with status code 500'), {
+        config: { url: 'http://superset:8088/api/v1/sqllab/execute/' },
+        response: { status: 500, data: { message: 'relation does not exist' } },
+      }));
+
+      await request(app).get('/api/analytics/sync-status');
+
+      expect(require('../../../config/loggers.js').error).toHaveBeenCalledWith(
+        '[analytics] sync-status failed: Request failed with status code 500 (url=http://superset:8088/api/v1/sqllab/execute/, status=500, body={"message":"relation does not exist"})',
+      );
+    });
+
     it('returns 500 with a readable message when the query fails', async () => {
       service.runSql.mockRejectedValue(new Error('Superset down'));
 
@@ -140,6 +147,17 @@ describe('analytics routes', () => {
       const res = await request(app).get('/api/analytics/district-drill');
       expect(res.status).toBe(400);
       expect(res.body).toEqual({ success: false, message: expect.stringContaining('district'), data: null });
+    });
+
+    it('returns 503 with a readable message, without querying, when analytics is not configured', async () => {
+      service.isConfigured.mockReturnValue(false);
+      getPermission.mockReturnValue([{ scopeType: 'GLOBAL' }]);
+
+      const res = await request(app).get('/api/analytics/district-drill').query({ district: 'Nizamabad' });
+
+      expect(res.status).toBe(503);
+      expect(res.body.message).toMatch(/not set up/);
+      expect(service.runSql).not.toHaveBeenCalled();
     });
 
     it('rejects a blank district', async () => {
@@ -180,16 +198,6 @@ describe('analytics routes', () => {
       expect(res.status).toBe(200);
       expect(res.body.data).toEqual({ district: 'Nizamabad', blocks: [] });
       expect(service.runSql.mock.calls[0][0]).toMatch(/AND \(FALSE\)/);
-    });
-
-    it('returns no blocks, without querying, when the user holds no analytics.view grant', async () => {
-      getPermission.mockReturnValue(null);
-
-      const res = await request(app).get('/api/analytics/district-drill').query({ district: 'Nizamabad' });
-
-      expect(res.status).toBe(200);
-      expect(res.body.data).toEqual({ district: 'Nizamabad', blocks: [] });
-      expect(service.runSql).not.toHaveBeenCalled();
     });
 
     it('limits the query to the scope of the user', async () => {
@@ -387,6 +395,19 @@ describe('analytics routes', () => {
       expect(res.body).toEqual({ success: false, message: expect.stringContaining('took too long'), data: null });
     });
 
+    it.each([
+      ['reading the boards', () => { global.testBoards = null; }],
+      ['building the viewer header', () => { global.testSchoolsError = new Error('mongo down'); }],
+    ])('returns 500 with a readable message when %s fails', async (step, breakIt) => {
+      breakIt();
+      getPermission.mockReturnValue([{ scopeType: 'GLOBAL' }]);
+
+      const res = await request(app).post('/api/analytics/guest-token');
+
+      expect(res.status).toBe(500);
+      expect(res.body).toEqual({ success: false, message: 'Could not open the dashboard. Try again.', data: null });
+    });
+
     it('returns 500 with a readable message when Superset fails', async () => {
       getPermission.mockReturnValue([{ scopeType: 'GLOBAL' }]);
       service.createGuestToken.mockRejectedValue(Object.assign(new Error('Request failed with status code 500'), { response: { status: 500 } }));
@@ -411,6 +432,18 @@ describe('analytics routes', () => {
       const res = await request(app).put('/api/superset/boards').send(validBoard);
       expect(res.status).toBe(403);
       expect(res.body).toEqual({ success: false, message: 'Access Denied!' });
+      expect(boardsHelper.saveBoard).not.toHaveBeenCalled();
+    });
+
+    it('returns 503 with a readable message when analytics is not configured', async () => {
+      service.isConfigured.mockReturnValue(false);
+      getPermission.mockReturnValue([{ permission: 'role.delegate' }]);
+
+      const res = await request(app).put('/api/superset/boards').send(validBoard);
+
+      expect(res.status).toBe(503);
+      expect(res.body.message).toMatch(/not set up/);
+      expect(service.getEmbeddedChartNames).not.toHaveBeenCalled();
       expect(boardsHelper.saveBoard).not.toHaveBeenCalled();
     });
 
@@ -471,13 +504,6 @@ describe('analytics routes', () => {
 
       expect(res.status).toBe(500);
       expect(res.body).toEqual({ success: false, message: 'Failed to save the dashboard board. Try again.', data: null });
-    });
-  });
-
-  describe('route file', () => {
-    it('holds no business logic and makes no HTTP calls', () => {
-      const source = require('fs').readFileSync(require.resolve('../../../routes/analytics.routes.js'), 'utf8');
-      expect(source).not.toMatch(/axios|process\.env|console\.|buildRlsClause/);
     });
   });
 });

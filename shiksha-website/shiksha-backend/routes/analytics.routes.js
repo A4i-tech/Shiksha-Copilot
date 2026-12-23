@@ -34,7 +34,7 @@ router.post(
 	asyncMiddleware(analyticsController.createGuestToken.bind(analyticsController))
 );
 
-// Kept on the /superset path: the dashboard setup runbook and script call it.
+// Stays on the /superset path: operators call it by hand to override the board sync.
 router.put(
 	"/superset/boards",
 	isAuthenticated,

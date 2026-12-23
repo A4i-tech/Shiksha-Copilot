@@ -30,15 +30,16 @@ class AnalyticsManager extends BaseManager {
 		if (!analyticsService.isConfigured()) throw new AppError(NOT_CONFIGURED, 503);
 	}
 
-	// A provider failure becomes an AppError with a message the user can act on. A timeout is a 503.
-	static #providerError(err, action, failureMessage) {
+	static #toAppError(err, action, failureMessage) {
 		if (err instanceof AppError) return err;
 		const timedOut = err?.code === "ECONNABORTED";
-		logger.error(`[analytics] ${action} failed: ${timedOut ? "timeout" : err.message}`, {
-			url: err?.config?.url,
-			statusCode: err?.response?.status,
-			body: err?.response?.data === undefined ? undefined : JSON.stringify(err.response.data).slice(0, 300),
-		});
+		// The logger prints the message only, so the request details go into it.
+		const body = err?.response?.data === undefined ? undefined : JSON.stringify(err.response.data).slice(0, 300);
+		const details = Object.entries({ url: err?.config?.url, status: err?.response?.status, body })
+			.filter(([, value]) => value !== undefined)
+			.map(([key, value]) => `${key}=${value}`)
+			.join(", ");
+		logger.error(`[analytics] ${action} failed: ${timedOut ? "timeout" : err.message}${details ? ` (${details})` : ""}`);
 		return timedOut ? new AppError(TIMED_OUT, 503) : new AppError(failureMessage, 500);
 	}
 
@@ -58,19 +59,19 @@ class AnalyticsManager extends BaseManager {
 			const rows = await analyticsService.runSql(LAST_SYNC_SQL);
 			return { lastSyncAt: rows[0]?.value ?? null };
 		} catch (err) {
-			throw AnalyticsManager.#providerError(err, "sync-status", "Could not read when the analytics data was last updated. Try again.");
+			throw AnalyticsManager.#toAppError(err, "sync-status", "Could not read when the analytics data was last updated. Try again.");
 		}
 	}
 
-	// Block-level lesson plan counts for one district, limited to the data the viewer may read.
 	async getDistrictDrill(district, permissions) {
-		const rlsClause = buildRlsClause(getPermission(permissions, "analytics.view") || []);
+		AnalyticsManager.#ensureConfigured();
+		const rlsClause = buildRlsClause(getPermission(permissions, "analytics.view"));
 		if (rlsClause === "FALSE") return { district, blocks: [] };
 		try {
 			const rows = await analyticsService.runSql(buildDistrictDrillSql(district, rlsClause));
 			return { district, blocks: rows.map((row) => ({ name: row.block_name, lpCount: Number(row.lp_count) })) };
 		} catch (err) {
-			throw AnalyticsManager.#providerError(err, "district-drill", "Could not load the block data. Try again.");
+			throw AnalyticsManager.#toAppError(err, "district-drill", "Could not load the block data. Try again.");
 		}
 	}
 
@@ -94,42 +95,41 @@ class AnalyticsManager extends BaseManager {
 		AnalyticsManager.#ensureConfigured();
 		if (!user) throw new AppError("No authenticated user", 401);
 
-		const analyticsGrants = getPermission(permissions, "analytics.view");
-		const rlsClause = buildRlsClause(analyticsGrants);
-		const chartKeys = grantedChartKeys(permissions);
-		if (!chartKeys.length) throw new AppError("You do not have access to any dashboard charts. Ask an administrator to grant chart permissions.", 403);
-		const { desktopUuid, mobileUuid, chartKeys: boardChartKeys } = await this.#resolveBoard(chartKeys, String(user._id));
-
-		const name = user.identity.name || "";
-		const payload = {
-			user: {
-				username: String(user._id),
-				first_name: name.split(" ")[0] || "User",
-				last_name: name.split(" ").slice(1).join(" "),
-			},
-			resources: [
-				{ type: "dashboard", id: desktopUuid },
-				...(mobileUuid ? [{ type: "dashboard", id: mobileUuid }] : []),
-			],
-			rls: rlsClause ? [{ clause: rlsClause }] : [],
-		};
-
-		let token;
 		try {
-			token = await analyticsService.createGuestToken(payload);
-		} catch (err) {
-			throw AnalyticsManager.#providerError(err, "guest-token", "Could not open the dashboard. Try again.");
-		}
-		this.#audit("Dashboard Token", user);
+			const analyticsGrants = getPermission(permissions, "analytics.view");
+			const rlsClause = buildRlsClause(analyticsGrants);
+			const chartKeys = grantedChartKeys(permissions);
+			if (!chartKeys.length) throw new AppError("You do not have access to any dashboard charts. Ask an administrator to grant chart permissions.", 403);
+			const { desktopUuid, mobileUuid, chartKeys: boardChartKeys } = await this.#resolveBoard(chartKeys, String(user._id));
 
-		return {
-			token,
-			dashboardUuid: desktopUuid,
-			mobileDashboardUuid: mobileUuid,
-			supersetUrl: analyticsConfig.url,
-			scope: buildScope(analyticsGrants),
-			viewer: await buildViewer(user, analyticsGrants, boardChartKeys),
-		};
+			const name = user.identity.name || "";
+			const payload = {
+				user: {
+					username: String(user._id),
+					first_name: name.split(" ")[0] || "User",
+					last_name: name.split(" ").slice(1).join(" "),
+				},
+				resources: [
+					{ type: "dashboard", id: desktopUuid },
+					...(mobileUuid ? [{ type: "dashboard", id: mobileUuid }] : []),
+				],
+				rls: rlsClause ? [{ clause: rlsClause }] : [],
+			};
+
+			const token = await analyticsService.createGuestToken(payload);
+			this.#audit("Dashboard Token", user);
+
+			return {
+				token,
+				dashboardUuid: desktopUuid,
+				mobileDashboardUuid: mobileUuid,
+				supersetUrl: analyticsConfig.url,
+				scope: buildScope(analyticsGrants),
+				viewer: await buildViewer(user, analyticsGrants, boardChartKeys),
+			};
+		} catch (err) {
+			throw AnalyticsManager.#toAppError(err, "guest-token", "Could not open the dashboard. Try again.");
+		}
 	}
 
 	// The embedded dashboard under `uuid` must hold exactly the charts of the board. A swapped uuid would expose restricted charts.
@@ -145,6 +145,7 @@ class AnalyticsManager extends BaseManager {
 		const { chartKeys, desktopUuid, mobileUuid } = board;
 		const blocked = undelegatable(chartKeys, permissions.map((grant) => grant.permission), Boolean(getPermission(permissions, "role.delegate")));
 		if (blocked.length) throw new AppError(`You cannot grant permissions you do not hold: ${blocked.join(", ")}. Ask an administrator with role.delegate.`, 403);
+		AnalyticsManager.#ensureConfigured();
 		try {
 			await this.#assertBoardMatches(desktopUuid, chartKeys);
 			if (mobileUuid) await this.#assertBoardMatches(mobileUuid, chartKeys);
@@ -152,7 +153,7 @@ class AnalyticsManager extends BaseManager {
 			this.#audit("Dashboard Board Save", user);
 			return saved;
 		} catch (err) {
-			throw AnalyticsManager.#providerError(err, "save board", "Failed to save the dashboard board. Try again.");
+			throw AnalyticsManager.#toAppError(err, "save board", "Failed to save the dashboard board. Try again.");
 		}
 	}
 

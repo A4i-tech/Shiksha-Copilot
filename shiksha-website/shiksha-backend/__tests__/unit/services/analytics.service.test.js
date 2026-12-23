@@ -237,6 +237,12 @@ describe('analytics service', () => {
       expect(await service.getEmbeddedChartNames('missing')).toBeNull();
     });
 
+    it('rethrows a 404 from the login instead of calling the uuid unknown', async () => {
+      axios.post.mockRejectedValue({ response: { status: 404 }, message: 'wrong SUPERSET_URL' });
+
+      await expect(service.getEmbeddedChartNames('uuid-1')).rejects.toMatchObject({ message: 'wrong SUPERSET_URL' });
+    });
+
     it('rethrows any other error', async () => {
       mockEmbedded(() => Promise.reject({ response: { status: 500 }, message: 'boom' }));
       await expect(service.getEmbeddedChartNames('uuid-1')).rejects.toMatchObject({ message: 'boom' });

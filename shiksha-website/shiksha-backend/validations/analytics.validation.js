@@ -20,4 +20,4 @@ const validateDistrictDrill = (req, res, next) => {
   next();
 };
 
-module.exports = { validateDistrictDrill, DISTRICT_NAME };
+module.exports = { validateDistrictDrill };

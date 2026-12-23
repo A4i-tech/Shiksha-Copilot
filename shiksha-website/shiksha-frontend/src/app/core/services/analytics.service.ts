@@ -3,7 +3,6 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom, Observable, takeUntil } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
-// Every /analytics endpoint answers { success, message, data }.
 interface ApiEnvelope<T> {
   success: boolean;
   message: string;

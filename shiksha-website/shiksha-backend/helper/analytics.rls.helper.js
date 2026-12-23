@@ -26,8 +26,7 @@ function buildRlsClause(scopes) {
   return validClauses.length ? `(${validClauses.join(" OR ")})` : "FALSE";
 }
 
-// Block-level lesson plan counts of one district, limited to the rows the viewer may read.
-// rlsClause is the output of buildRlsClause(); "FALSE" is handled by the caller before the query is built.
+// The caller handles a "FALSE" rlsClause before building the query.
 function buildDistrictDrillSql(district, rlsClause) {
   const userFilter = rlsClause
     ? `AND ${rlsClause.replaceAll("user_id IN (SELECT", "du.user_id IN (SELECT")}`

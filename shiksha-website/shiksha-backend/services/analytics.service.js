@@ -1,5 +1,3 @@
-// Client of the analytics provider (Superset): login, CSRF, session and database-id caches, SQL Lab,
-// guest token and the one retry after an expired admin session. Everything that is specific to Superset stays here.
 const axios = require("axios");
 const analyticsConfig = require("../config/analytics.config");
 
@@ -112,7 +110,6 @@ async function createGuestToken(payload) {
   return token;
 }
 
-// GET on the Superset REST API as the admin; returns the `result` of the response.
 async function restGet(path) {
   const { url, requestTimeoutMs } = analyticsConfig;
   const resp = await withAuth((auth) => axios.get(`${url}/api/v1${path}`, { headers: { Authorization: `Bearer ${auth.accessToken}` }, timeout: requestTimeoutMs }));
@@ -121,6 +118,8 @@ async function restGet(path) {
 
 // Chart names of the dashboard embedded under `uuid`, or null when the uuid is not an embedded dashboard.
 async function getEmbeddedChartNames(uuid) {
+  // Log in first: a 404 from the login (wrong SUPERSET_URL) is a server error, not an unknown uuid.
+  await getAuth();
   try {
     const embedded = await restGet(`/embedded_dashboard/${uuid}`);
     const charts = await restGet(`/dashboard/${embedded.dashboard_id}/charts`);
