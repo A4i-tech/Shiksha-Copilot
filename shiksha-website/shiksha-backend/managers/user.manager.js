@@ -10,6 +10,7 @@ const formatApiReponse = require("../helper/response");
 const exportExcel = require("../helper/excel.export.helper");
 const { refreshProfileImageIfExpired } = require("../helper/profile.helper");
 const AppError = require("../helper/app.error");
+const { sectionId } = require("../helper/section.helper");
 const ExcelJS = require("exceljs");
 const { sendWelcomeSMS } = require("../services/variform.service");
 const { MESSAGES } = require("../config/constants");
@@ -76,6 +77,17 @@ async function canAccessUser(grants, permissions, user) {
     if (access.every(Boolean)) return true;
   }
   return false;
+}
+
+function keepStoredSectionAndRoom(incoming, stored = []) {
+  const classKey = (item) => [item.board, item.medium, item.class, item.subject, item.sem].join("|");
+  const taken = {};
+  return incoming.map((item) => {
+    if ("section" in item || "room" in item) return item;
+    const key = classKey(item);
+    const match = stored.filter((storedItem) => classKey(storedItem) === key)[taken[key] = (taken[key] ?? -1) + 1];
+    return match ? { ...item, section: match.section, room: match.room } : item;
+  });
 }
 
 async function canManageUser(grants, permission, user) {
@@ -263,6 +275,9 @@ class UserManager extends BaseManager {
         sem: classItem.sem,
         subject: classItem.name,
         medium: classItem.medium,
+        section: classItem.section,
+        room: classItem.room,
+        sectionId: sectionId(school, classItem.board, classItem.medium, classItem.class, classItem.section, classItem.name),
         subjectDetails: classItem.subjects,
         boysStrength: classItem.boysStrength ?? standard.boysStrength,
         girlsStrength: classItem.girlsStrength ?? standard.girlsStrength,
@@ -304,6 +319,9 @@ class UserManager extends BaseManager {
     const schoolRemoved = Boolean(user.profiles.teacher && prepared && !prepared.school);
     const schoolChanged = Boolean(user.profiles.teacher && prepared && prepared.school && String(prepared.school) !== schoolDependency(user.roles));
     if (schoolChanged && !isResourceAllowed(grants, action, await this.schoolDao.getById(prepared.school))) throw new AppError("User is outside your scope", 403);
+    if (payload.profiles?.teacher?.classes) {
+      payload.profiles.teacher.classes = keepStoredSectionAndRoom(payload.profiles.teacher.classes, user.toObject().profiles.teacher?.classes);
+    }
     if (payload.profiles?.teacher?.classes && !schoolRemoved && !schoolChanged) {
       await this.validateTeacherClassAssignments(payload.profiles.teacher.classes, prepared?.school ?? schoolDependency(user.roles), user.profiles.teacher?.classes);
     }
@@ -498,7 +516,11 @@ class UserManager extends BaseManager {
   }
 
   async setProfile(user, profileData) {
-    if (profileData.classes?.length) await this.validateTeacherClassAssignments(profileData.classes, schoolDependency(user.roles), user.profiles.teacher?.classes);
+    if (profileData.classes?.length) {
+      const stored = (await this.dao.getById(user._id)).toObject().profiles.teacher?.classes;
+      profileData.classes = keepStoredSectionAndRoom(profileData.classes, stored);
+      await this.validateTeacherClassAssignments(profileData.classes, schoolDependency(user.roles), stored);
+    }
     const updatedUser = await this.dao.setProfile(user._id, profileData);
     if (!updatedUser) {
       return formatApiReponse(false, "Teaching profile not found", null);

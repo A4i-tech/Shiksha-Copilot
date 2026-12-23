@@ -40,4 +40,14 @@ describe("s3.blob.service", () => {
     expect(decodeURIComponent(url.pathname)).toBe(`/bucket/folder/my file+1.pdf`);
     expect(url.searchParams.get("X-Amz-Signature")).not.toBe("old");
   });
+
+  it("signs an attachment link for an upload and refuses a name it did not generate", async () => {
+    const service = load();
+    const name = "shiksha/665f1c2a3b4d5e6f7a8b9c0d/sec-8b/uploads/11111111-1111-1111-1111-111111111111.pdf";
+    const { url, expiresAt } = await service.getUploadReadUrl(name, { seconds: 600, downloadName: "a b.pdf" });
+    expect(new URL(url).searchParams.get("response-content-disposition")).toBe('attachment; filename="a b.pdf"');
+    expect(new URL(url).searchParams.get("X-Amz-Expires")).toBe("600");
+    expect(expiresAt).toBeInstanceOf(Date);
+    await expect(service.getUploadReadUrl("../x.pdf")).rejects.toThrow("Invalid upload blob name");
+  });
 });

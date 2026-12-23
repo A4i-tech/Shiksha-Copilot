@@ -87,4 +87,32 @@ async function getPreSignedFileUrl(filePath) {
     return getPreSignedUrl(bucket, name);
 }
 
-module.exports = { uploadToStorage, uploadStreamToStorage, deleteFromStorage, getPreSignedProfileImageUrl, getPreSignedFileUrl, getBlobContent };
+const { isUploadBlobName } = require("../helper/object.layout");
+const { READ_URL_SECONDS } = require("../helper/saved.work.constants");
+
+function assertUploadBlobName(blobName) {
+    if (!isUploadBlobName(blobName)) throw new Error("Invalid upload blob name");
+}
+
+async function putUpload(blobName, buffer, mimeType) {
+    assertUploadBlobName(blobName);
+    await client.putObject(S3_BUCKET_NAME, blobName, buffer, undefined, { "Content-Type": mimeType });
+    return blobName;
+}
+
+async function getUploadReadUrl(blobName, { seconds = READ_URL_SECONDS, downloadName } = {}) {
+    assertUploadBlobName(blobName);
+    const name = String(downloadName || blobName.split("/").pop()).replace(/[^\w.\- ]+/g, "_").slice(0, 120);
+    const url = await publicClient.presignedUrl("GET", S3_BUCKET_NAME, blobName, seconds, { "response-content-disposition": `attachment; filename="${name}"` });
+    return { url, expiresAt: new Date(Date.now() + seconds * 1000) };
+}
+
+async function deleteUpload(blobName) {
+    assertUploadBlobName(blobName);
+    await client.removeObject(S3_BUCKET_NAME, blobName);
+}
+
+module.exports = {
+    uploadToStorage, uploadStreamToStorage, deleteFromStorage, getPreSignedProfileImageUrl, getPreSignedFileUrl, getBlobContent,
+    putUpload, getUploadReadUrl, deleteUpload,
+};

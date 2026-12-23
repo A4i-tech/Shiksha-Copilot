@@ -711,6 +711,7 @@
   "Content Activity": "కంటెంట్ కార్యకలాపం",
   "Content History": "కంటెంట్ చరిత్ర",
   "Audit Log": "ఆడిట్ లాగ్",
+  "Agentic Journey": "Agentic Journey",
   "Role List": "పాత్రల జాబితా",
   "Add Role": "పాత్రను జోడించండి",
   "Role Name": "పాత్ర పేరు",
@@ -1095,5 +1096,6 @@
   "Resource plan": "వనరుల ప్రణాళిక",
   "New chapter name": "కొత్త అధ్యాయం పేరు",
   "Only if the chapter is not in the list": "అధ్యాయం జాబితాలో లేకపోతే మాత్రమే",
-  "Pick a chapter, or type a name to create it. Board, medium, class and subject are needed to create it.": "అధ్యాయాన్ని ఎంచుకోండి, లేదా సృష్టించడానికి పేరు టైప్ చేయండి. సృష్టించడానికి బోర్డు, మాధ్యమం, తరగతి మరియు సబ్జెక్టు అవసరం."
+  "Pick a chapter, or type a name to create it. Board, medium, class and subject are needed to create it.": "అధ్యాయాన్ని ఎంచుకోండి, లేదా సృష్టించడానికి పేరు టైప్ చేయండి. సృష్టించడానికి బోర్డు, మాధ్యమం, తరగతి మరియు సబ్జెక్టు అవసరం.",
+  "A new way to plan, check and reteach your classes. Sign in with the same phone number and PIN.": "మీ తరగతులను ప్లాన్ చేయడానికి, తనిఖీ చేయడానికి మరియు తిరిగి బోధించడానికి కొత్త విధానం. అదే ఫోన్ నంబర్ మరియు పిన్‌తో సైన్ ఇన్ చేయండి."
 }

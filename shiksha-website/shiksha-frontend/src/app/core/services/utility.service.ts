@@ -378,6 +378,7 @@ formatSubjectDropdown(data:any, board: string){
 }
 
 getSubjectDisplayName(ele:any, board: string){
+  if(!ele){ return '' }
   const displayName = this.translateService.instant(ele?.name, { board });
   if(ele?.sem){
   return `${displayName} Sem${ele.sem}`

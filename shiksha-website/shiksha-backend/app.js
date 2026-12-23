@@ -7,10 +7,10 @@ const dotenv = require("dotenv");
 dotenv.config();
 
 const appInsights = require("applicationinsights");
-const { requestContext, identitySpanProcessor, identityLogRecordProcessor } = require("./config/telemetry.identity");
+const { requestContext, identitySpanProcessor, identityLogRecordProcessor, shareTokenRedactionProcessor } = require("./config/telemetry.identity");
 appInsights
 	.setup()
-	.setAzureMonitorOptions({ spanProcessors: [identitySpanProcessor], logRecordProcessors: [identityLogRecordProcessor] })
+	.setAzureMonitorOptions({ spanProcessors: [shareTokenRedactionProcessor, identitySpanProcessor], logRecordProcessors: [identityLogRecordProcessor] })
 	.start();
 appInsights.defaultClient.context.tags[appInsights.defaultClient.context.keys.cloudRole] = "shiksha-backend";
 
@@ -26,11 +26,15 @@ const schoolClassRoutes = require("./routes/school.class.routes");
 const regionRoutes = require("./routes/region.routes");
 const authRoutes = require("./routes/auth.routes");
 const journeyRoutes = require("./routes/journey.routes");
+const savedItemRoutes = require("./routes/saved.item.routes");
+const shareRoutes = require("./routes/share.routes");
+const publicShareRoutes = require("./routes/public.share.routes");
 const contentActivityRoutes = require("./routes/content.activity.routes");
 const roleRoutes = require("./routes/role.routes");
 const presentationRoutes = require("./routes/presentation.routes");
 const resourceRoutes = require("./routes/facility.routes");
 const scheduleRoutes = require("./routes/schedule.routes");
+const timetableRoutes = require("./routes/timetable.routes");
 const masterSubjectRoutes = require("./routes/master.subject.routes");
 const masterClassRoutes = require("./routes/master.class.routes");
 const masterResourceRoutes = require("./routes/master.resource.routes");
@@ -52,6 +56,10 @@ const systemRoutes = require('./routes/system.routes.js');
 const adminContentRoutes = require('./routes/admin.content.routes.js');
 const curatorContentRoutes = require('./routes/curator.content.routes.js');
 const analyticsRoutes = require('./routes/analytics.routes.js');
+const classProfileRoutes = require('./routes/class.profile.routes.js');
+const proactiveSystemAuthRoutes = require('./routes/proactive.system.auth.routes.js');
+const proactiveRoutes = require('./routes/proactive.routes.js');
+const proactiveSystemRoutes = require('./routes/proactive.system.routes.js');
 
 const app = express();
 app.disable("x-powered-by");
@@ -64,11 +72,17 @@ app.use(cors({ origin: allowedOrigins, optionsSuccessStatus: 200 }));
 // rawBody feeds webhook HMAC verification
 app.use(express.json({ verify: (req, _res, buf) => { req.rawBody = buf; } }));
 
-app.use(logger("dev"));
+// a share link token is a capability: it is never written to the request log
+app.use(logger("dev", { skip: (req) => req.originalUrl.startsWith("/api/public/") }));
 app.use(conditionalMorganMiddleware);
 
 const PORT = process.env.PORT;
-dbService.connect().then((data) => console.log(data.message));
+dbService.connect().then((data) => {
+	console.log(data.message);
+	// saved work: hard-delete what is past its undo window or retention. Idempotent; a failure on one item does not stop the rest.
+	const purge = () => require("./managers/saved.item.manager").purge().catch((e) => console.error("saved work purge failed", e.message));
+	setInterval(purge, 60 * 60 * 1000).unref();
+});
 
 app.use("/", systemRoutes);
 app.use("/api", userRoutes);
@@ -79,10 +93,17 @@ app.use("/api", schoolClassRoutes);
 app.use("/api", regionRoutes);
 app.use("/api", authRoutes);
 app.use("/api", journeyRoutes);
+app.use("/api", savedItemRoutes);
+app.use("/api", shareRoutes);
+app.use("/api", publicShareRoutes);
 app.use("/api", contentActivityRoutes);
 app.use("/api", roleRoutes);
 app.use("/api", resourceRoutes);
 app.use("/api", scheduleRoutes);
+app.use("/api", timetableRoutes);
+app.use("/api", proactiveSystemAuthRoutes);
+app.use("/api", proactiveRoutes);
+app.use("/api", proactiveSystemRoutes);
 app.use("/api", masterSubjectRoutes);
 app.use("/api", masterClassRoutes);
 app.use("/api", masterResourceRoutes);
@@ -102,6 +123,7 @@ app.use('/api', endlineSurveyRoutes);
 app.use('/api', adminContentRoutes);
 app.use('/api', curatorContentRoutes);
 app.use('/api', analyticsRoutes);
+app.use('/api', classProfileRoutes);
 if (process.env.SHIKSHA_DEVTOOLS === "true") app.use("/api/devtools", require("./routes/devtools.routes"));
 
 app.use(errorMiddleware);
