@@ -1,7 +1,6 @@
 const handleError = require("../helper/handleError.js");
 const TeacherLessonPlanManager = require("../managers/teacher.lesson.plan.manager.js");
 const BaseController = require("./base.controller.js");
-const { intersectFilters } = require("../helper/scope.helper");
 const escapeRegExp = require("lodash/escapeRegExp");
 
 /** @extends {BaseController<TeacherLessonPlanManager>} */
@@ -50,7 +49,9 @@ class TeacherLessonPlanController extends BaseController {
 				teacherId,
 				parseInt(page),
 				parseInt(limit),
-				{ ...intersectFilters(filter, searchFilter), fields },
+				// Keep filter keys at the top level: the manager reads `type` and the DAO maps each key.
+				// The DAO ANDs `searchFilter` in; it is always set here so a client cannot supply it.
+				{ ...filter, searchFilter: search ? searchFilter : undefined, fields },
 				sortOrderObject
 			);
 
