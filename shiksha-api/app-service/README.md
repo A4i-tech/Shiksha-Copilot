@@ -54,7 +54,7 @@ curl -sSL https://install.python-poetry.org | python3 -
 2. Install dependencies:
 
 ```bash
-poetry install
+poetry install --extras azure-queue
 ```
 
 3. Activate the virtual environment:
@@ -102,6 +102,9 @@ S3_REGION=us-east-1
 # Qdrant Configuration (Optional - for QdrantRagOpsAdapter)
 QDRANT_URL=http://localhost:6333
 QDRANT_API_KEY=your_qdrant_api_key
+
+# Presentation job queue (Required with the default QUEUE_PROVIDER)
+AZURE_STORAGE_QUEUE_CONNECTION_STRING=your_azure_storage_connection_string
 ```
 
 **Required Environment Variables:**
@@ -112,6 +115,7 @@ QDRANT_API_KEY=your_qdrant_api_key
 - `AZURE_OPENAI_EMBED_MODEL`: Embedding model deployment name
 - `AZURE_PROJECT_ENDPOINT`: Azure AI Foundry project endpoint URL
 - `BLOB_STORE_CONNECTION_STRING`: Azure Storage connection string (for RAG index files)
+- `AZURE_STORAGE_QUEUE_CONNECTION_STRING`: Azure Storage connection string (for the job queue). The app does not start without it. Not required if `QUEUE_PROVIDER` is `mongo` or `nats`.
 - `STORAGE_BACKEND`: `azure` (default) or `s3`. Any other value stops start-up.
 - `S3_ENDPOINT_URL`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`: required when `STORAGE_BACKEND=s3`. An empty value counts as unset. Start-up names every missing setting.
 - `S3_REGION`: S3 region. The default is `us-east-1`.
@@ -158,6 +162,81 @@ The API will be available at:
 - Main API: http://localhost:8000
 - Swagger Documentation: http://localhost:8000/docs
 - ReDoc Documentation: http://localhost:8000/redoc
+
+### Presentation worker
+
+The API does not generate presentations. It saves the job in MongoDB and publishes a message to the queue. A separate worker process takes one message at a time and runs the job.
+If a worker stops, the queue sends the message to another worker after `PRES_ACK_WAIT_SECONDS`. The job continues from its last saved step.
+`NatsBroker` never raises `LockLost`. A lost lock shows up only through the `alive` check and the fence watch.
+
+Set `SHIKSHA_ROLE` to choose what a container runs:
+
+- `api` (default): runs the API.
+- `worker` or `presentation-worker` (legacy name): runs the worker.
+- `all`: runs the API and the worker in one process. Use it for local work only. Jobs then share the API process.
+
+Start a worker outside a container:
+
+```bash
+poetry run python -m app.worker
+```
+
+Set `QUEUE_PROVIDER` to choose the queue. Every provider implements the `Broker` protocol in `app/messaging/broker.py`.
+
+| `QUEUE_PROVIDER` | Needs | Notes |
+|---|---|---|
+| `mongo` | `PRES_MONGODB_URL` | No extra service. Idle workers poll MongoDB every 1 s. |
+| `nats` | `PRES_MONGODB_URL`, `NATS_URL`, optional `NATS_CREDS` | Run `poetry install --extras nats`. Needs NATS 2.12 or newer. Push delivery. Integration test needs a live server, so CI skips it. |
+| `azure_storage_queue` (default) | `PRES_MONGODB_URL`, `AZURE_STORAGE_QUEUE_CONNECTION_STRING`, extra `azure-queue` | Run `poetry install --extras azure-queue`. Use a storage account. Idle workers poll every 1 s. No dedupe by message id. A cancel reaches a worker at its next job write. |
+
+To add a provider, do these 3 steps:
+
+1. Write one class that implements `Broker`.
+2. Add the provider name to the `QUEUE_PROVIDER` `Literal` in `app/config.py`.
+3. Add one `case` to `make_broker()` in `app/services/presentation/consumer.py`.
+
+Start NATS locally:
+
+```bash
+docker run -d -p 4222:4222 nats:2 -js
+```
+
+Delayed retries need NATS server 2.12 or newer. On an older server, the app logs the error and retries every 5 seconds. It runs no jobs.
+
+The NATS user needs these JetStream permissions:
+
+- Publish to `$JS.API.STREAM.INFO.PRES` and `$JS.API.STREAM.MSG.GET.PRES`.
+- Publish to `$JS.API.STREAM.MSG.DELETE.PRES` and `$JS.API.CONSUMER.INFO.PRES.*`.
+- Publish to `$JS.API.CONSUMER.MSG.NEXT.PRES.*` and `$JS.API.CONSUMER.DURABLE.CREATE.PRES.*`.
+- Publish to `pres.jobs` and `pres.jobs.sched`.
+- Subscribe to `_INBOX.>` and `$JS.EVENT.ADVISORY.CONSUMER.MAX_DELIVERIES.PRES.*`.
+- Subscribe to `pres.cancel` and publish to `pres.cancel`.
+
+To create the stream and consumer yourself, also allow `$JS.API.STREAM.CREATE.PRES` and `$JS.API.STREAM.UPDATE.PRES`.
+If the user cannot update the stream, the app logs a warning and keeps the existing stream configuration.
+The user must have JetStream rights to create or update the consumer. If it does not, startup fails.
+The stream keeps messages for 7 days and stores at most 512 MiB. The NATS server caps file storage at 900 MB.
+
+A progress stream sends a keepalive comment after 15 seconds with no event, so a gateway does not close an idle stream.
+
+Settings:
+
+- `QUEUE_PROVIDER`: `azure_storage_queue`, `mongo` or `nats`. Default `azure_storage_queue`.
+- `AZURE_STORAGE_QUEUE_CONNECTION_STRING`: connection string of the storage account. Required for `azure_storage_queue`.
+- `NATS_URL`: address of the NATS server. Use a comma-separated list for several servers. Default `nats://localhost:4222`.
+- `NATS_CREDS`: path to a NATS credentials file. Default none. Deployed workers set `NATS_CREDS` only when `QUEUE_PROVIDER` is `nats`. The `nkeys` extra is then required.
+- `NATS_REPLICAS`: number of stream replicas. Default 1.
+- `SHIKSHA_ROLE`: `api`, `worker` or `all`.
+- `PRES_ACK_WAIT_SECONDS`: time without a sign of life before the queue sends the job again. Default 60.
+- `PRES_MAX_DELIVER`: number of tries before the job fails for good. Default 5.
+- `PRES_DRAIN_SECONDS`: time a stopping worker waits for its job to finish. Default 25.
+- `PRES_STALL_SECONDS`: time without a job write before the worker stops a silent job. Default 900. A step with no write for 15 minutes is killed, so slow steps need more time.
+- `PRES_SSE_POLL_SECONDS`: time between event stream checks. Default 2. Each open event stream queries MongoDB once per interval.
+- `PRES_RECONCILE_SECONDS`: time between checks for jobs that need a message or a final error. Default 30.
+- `PRES_MAX_FIGURES`: most figures the worker takes from one document. The worker stops reading pages after this number. Default 100.
+
+Set `PRES_MONGODB_URL`, `PRES_STORAGE_FILESYSTEM` and `PRES_STORAGE_OPTIONS` to the same values for the API and the worker. In a deployment, use blob storage. A local disk is not shared between pods.
+Give the worker its own memory limit. A worker out-of-memory kill does not stop the API.
 
 ## API Endpoints
 

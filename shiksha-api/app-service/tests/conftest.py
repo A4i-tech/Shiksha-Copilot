@@ -19,6 +19,7 @@ if not os.getenv("OPENAI_API_KEY"):
     os.environ["OPENAI_API_KEY"] = "sk-xxxx"
 
 os.environ.setdefault("ALLOWED_ORIGINS", "http://localhost:4200")
+os.environ.setdefault("AZURE_STORAGE_QUEUE_CONNECTION_STRING", "UseDevelopmentStorage=true")
 os.environ["DEBUG"] = "false"
 os.environ.setdefault("TRANSLATION_MODEL", "mock-chat")
 

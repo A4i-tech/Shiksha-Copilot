@@ -21,11 +21,14 @@ COPY shiksha-api/app-service/pyproject.toml shiksha-api/app-service/poetry.lock*
 
 WORKDIR /src/shiksha-api/app-service
 
-RUN poetry install --only main --no-root --no-interaction --no-ansi --extras azure
+RUN poetry install --only main --no-root --no-interaction --no-ansi --extras azure --extras azure-queue --extras nats
 
 WORKDIR /src
 
 COPY shiksha-api/app-service ./shiksha-api/app-service
+
+# compiling at pod start raises peak memory by about 65 MB
+RUN shiksha-api/app-service/.venv/bin/python -m compileall -q -j 0 shiksha-api/app-service components
 
 # -------- Stage 2: Runtime --------
 FROM python:3.11.9-slim
@@ -57,4 +60,4 @@ USER appuser
 
 EXPOSE 5000
 
-CMD ["sh", "-c", "python -m app.main --host 0.0.0.0 --port ${PORT:-5000}"]
+CMD ["sh", "-c", "case \"$SHIKSHA_ROLE\" in worker|presentation-worker) exec python -m app.worker;; *) exec python -m app.main --host 0.0.0.0 --port ${PORT:-5000};; esac"]
