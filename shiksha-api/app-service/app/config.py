@@ -118,7 +118,7 @@ class Settings(BaseSettings):
     pres_max_tasks_finalizer: PositiveInt = 2
     pres_mongodb_url: str = "mongodb://localhost:27017/shiksha_viz"
     pres_sse_poll_seconds: PositiveInt = 2
-    queue_provider: Literal["mongo", "nats", "azure_storage_queue"] = "mongo"
+    queue_provider: Literal["mongo", "nats", "azure_storage_queue"] = "azure_storage_queue"
     nats_url: str = "nats://localhost:4222"
     nats_creds: str | None = None
     nats_replicas: PositiveInt = 1
@@ -140,8 +140,8 @@ class Settings(BaseSettings):
     def _check_queue_settings(self) -> "Settings":
         if self.queue_provider == "azure_storage_queue" and not self.azure_storage_queue_connection_string.strip():
             raise ValueError(
-                "AZURE_STORAGE_QUEUE_CONNECTION_STRING is empty. Set it when QUEUE_PROVIDER is "
-                "'azure_storage_queue', or set QUEUE_PROVIDER to 'mongo' or 'nats'."
+                "QUEUE_PROVIDER is 'azure_storage_queue' (the default). Set "
+                "AZURE_STORAGE_QUEUE_CONNECTION_STRING, or set QUEUE_PROVIDER to 'mongo' or 'nats'."
             )
         return self
 

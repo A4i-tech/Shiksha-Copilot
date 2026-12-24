@@ -3,10 +3,11 @@ import html
 import inspect
 import io
 import re
-from PIL import Image, ImageColor
+from PIL import Image
 from pptx import presentation, Presentation
 from pptx.slide import Slide
 from pptx.util import Emu, Inches, Length, Pt
+from pptx.oxml.xmlchemy import OxmlElement
 from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_AUTO_SIZE, MSO_VERTICAL_ANCHOR, PP_ALIGN
 from pptx.dml.color import RGBColor
@@ -1402,21 +1403,8 @@ class Templates:
         blank_slide_layout = self.prs.slide_layouts[6]
         slide = self.prs.slides.add_slide(blank_slide_layout)
 
-        # Add semi-transparent overlay if requested
-        if data.add_overlay:
-            base = Image.open(data.image_path).convert("RGBA")
-            c = ImageColor.getrgb(data.overlay_color)
-            alpha = int(max(0, min(1, data.overlay_opacity)) * 255)
-            overlay = Image.new("RGBA", base.size, (c[0], c[1], c[2], alpha))
-            composed = Image.alpha_composite(base, overlay).convert("RGB")
-            image = io.BytesIO()
-            composed.save(image, format="PNG")
-            image.seek(0)
-        else:
-            image = data.image_path
-
         try:
-            self._add_picture_fit(slide, image, Inches(0), Inches(0), Inches(self._BASE_SLIDE_WIDTH_INCHES), Inches(self._BASE_SLIDE_HEIGHT_INCHES), "cover")
+            self._add_picture_fit(slide, data.image_path, Inches(0), Inches(0), Inches(self._BASE_SLIDE_WIDTH_INCHES), Inches(self._BASE_SLIDE_HEIGHT_INCHES), "cover")
         except Exception:
             # Fallback to colored background
             background = slide.background
@@ -1424,6 +1412,16 @@ class Templates:
             fill.solid()
             fill.fore_color.rgb = RGBColor(200, 200, 200)
 
+        if data.add_overlay:
+            overlay = slide.shapes.add_shape(MSO_SHAPE.RECTANGLE, Inches(0), Inches(0), Inches(self._BASE_SLIDE_WIDTH_INCHES), Inches(self._BASE_SLIDE_HEIGHT_INCHES))
+            overlay.fill.solid()
+            overlay.fill.fore_color.rgb = RGBColor.from_string(data.overlay_color[1:])
+            # python-pptx has no alpha API
+            alpha = OxmlElement("a:alpha")
+            alpha.set("val", str(int(data.overlay_opacity * 100000)))
+            overlay.fill._xPr.solidFill.srgbClr.append(alpha)
+            overlay.line.fill.background()
+            overlay.shadow.inherit = False
 
         text_rgb = RGBColor.from_string(data.text_color.replace('#', ''))
         title_font_size = min(data.title_font_size, 48 if len(data.title) > 32 else data.title_font_size)
@@ -2392,7 +2390,6 @@ class Templates:
         def clean(v: str) -> str: return re.sub(r'\\u[0-9a-fA-F]{4}', "", v)
 
         def apply_bullet(p):
-            from pptx.oxml.xmlchemy import OxmlElement
             from pptx.oxml.ns import qn
             pPr = p._p.get_or_add_pPr()
             for el in list(pPr):
@@ -2412,7 +2409,6 @@ class Templates:
             p.first_line_indent = Inches(-0.25)  # Hanging indent for bullet
 
         def apply_autonum(p, start_at: int = 1, num_type: str = 'arabicPeriod'):
-            from pptx.oxml.xmlchemy import OxmlElement
             from pptx.oxml.ns import qn
             pPr = p._p.get_or_add_pPr()
             for el in list(pPr):

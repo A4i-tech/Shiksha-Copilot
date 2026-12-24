@@ -1,6 +1,7 @@
 import asyncio
 import io
 import json, logging, pathlib
+import tempfile
 from typing import Any
 import zlib
 from concurrent.futures import ThreadPoolExecutor
@@ -189,10 +190,11 @@ def list_slide_content(prs: presentation.Presentation) -> list[dict[str, Any]]:
 
 
 async def save_pptx(storage: Storage, prs: presentation.Presentation, path: str):
-    data = io.BytesIO()
-    await asyncio.to_thread(prs.save, data)
-    await storage.write_bytes(path, data.getvalue())
+    with tempfile.TemporaryDirectory() as tmp:
+        local = pathlib.Path(tmp) / "out.pptx"
+        await asyncio.to_thread(prs.save, local)
+        await storage.write_bytes(path, local)
 
 
-async def load_pptx(data: bytes) -> presentation.Presentation:
-    return await asyncio.to_thread(Presentation, io.BytesIO(data))
+async def load_pptx(path: str) -> presentation.Presentation:
+    return await asyncio.to_thread(Presentation, path)

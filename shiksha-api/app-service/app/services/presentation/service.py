@@ -1,4 +1,3 @@
-import mimetypes
 import time
 import asyncio
 import json
@@ -128,8 +127,7 @@ class PresentationService:
                 metadata = {}
             if transform_path := job.metadata.get("transform_path", None):
                 source_path = self.storage.path("out", stem, transform_path)
-                source_mime = mimetypes.guess_type(source_path)[0]
-                assert source_mime is not None
+                source_mime = "text/markdown"
             else:
                 source_path = self.storage.path("uploads", job.textbook_file)
                 source_mime = job.textbook_mime
@@ -150,7 +148,7 @@ class PresentationService:
                 await docparser.save_pptx(self.storage, prs, out_path)
             else:
                 async with self.storage.read(out_path) as f:
-                    prs = await docparser.load_pptx(await f.read())
+                    prs = await docparser.load_pptx(f.name)
 
             outline = agent.PresentationOutline.model_validate(job.metadata["plan"]["outline"])
             metadata = job.metadata.get("design", {})
@@ -164,9 +162,12 @@ class PresentationService:
 
             figures_dir = self.storage.path("out", stem, "figures")
             async with self.designer_sem, self.storage.read(source_path) as f:
+                saved = len(metadata.get("slides_completed", []))
                 async for event in agent.design(self.storage, prs, f, figures_dir, outline, metadata, job.instruction):
                     if isinstance(event, agent.ShikshaCheckpointEvent):
-                        await self._process_checkpoint(job, event, "design", prs, out_path)
+                        built = len(metadata.get("slides_completed", []))  # grows only after a slide is complete
+                        await self._process_checkpoint(job, event, "design", prs if built != saved else None, out_path)
+                        saved = built
                     else:
                         await self.jobs.log(job.id, "event", json.loads(event.model_dump_json()))
 
@@ -183,7 +184,7 @@ class PresentationService:
             out_path = self.storage.path("out", stem, f"{job.id}.pptx")
             async with self.finalizer_sem:
                 async with self.storage.read(out_path) as f:
-                    prs = await docparser.load_pptx(await f.read())
+                    prs = await docparser.load_pptx(f.name)
 
                 metadata = job.metadata.get("finalize", {})
                 if not isinstance(metadata, dict):
@@ -200,7 +201,7 @@ class PresentationService:
             stem = pathlib.Path(job.textbook_file).stem
             out_path = self.storage.path("out", stem, f"{job.id}.pptx")
             async with self.storage.read(out_path) as f:
-                prs = await docparser.load_pptx(await f.read())
+                prs = await docparser.load_pptx(f.name)
 
                 quality_score = 1.0
                 quality_issues = []

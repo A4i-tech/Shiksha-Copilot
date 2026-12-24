@@ -1,5 +1,6 @@
 import asyncio
 from contextlib import asynccontextmanager, suppress
+import hashlib
 import io
 import json
 import logging
@@ -10,7 +11,9 @@ from typing import Annotated, AsyncIterator
 import uuid
 import weakref
 from urllib.parse import quote
+import aiofiles
 import anyio
+import magic
 from app.config import settings
 from app.observability import bind_user
 from app.messaging.broker import Broker
@@ -22,7 +25,8 @@ from fastapi.responses import Response, StreamingResponse
 
 from app.models.presentation import SYSTEM_USER_ID, JobDetail, JobInfo, JobStatus, ToolInfo, UserId, to_info
 from app.services.presentation.agent import planner, designer, finalizer, designer_toolset
-from app.services.presentation.utils import LibreOffice, LibreOfficeOutputFormat, save_file_with_hash
+from app.services.presentation.utils import LibreOffice, LibreOfficeOutputFormat
+from app.utils.storage import Storage
 
 
 logger = logging.getLogger(__name__)
@@ -108,6 +112,30 @@ async def _ja_lock(key):
             lock = asyncio.Lock()
             ja_locks[key] = lock
         return lock
+
+
+async def save_file_with_hash(storage: Storage, file: UploadFile, filename: str, allowed_mimes: set[str], chunk_size: int, max_size: int) -> tuple[str, str]:
+    suffix = pathlib.Path(filename).suffix.lower()
+    sha256 = hashlib.sha256()
+    total = 0
+    async with aiofiles.tempfile.NamedTemporaryFile(suffix=suffix) as f:
+        while buf := await file.read(chunk_size):
+            total += len(buf)
+            if total > max_size: raise ValueError(f"Bad file size (expected <= {max_size}, got > {total})")
+
+            await f.write(buf)
+            sha256.update(buf)
+
+        await f.flush()
+        await f.seek(0)
+        path = pathlib.Path(str(f.name))
+        mime = await asyncio.to_thread(magic.from_file, path, mime=True)
+        if mime not in allowed_mimes: raise ValueError("Unexpected mime (%s)" % mime)
+
+        final_name = f"{sha256.hexdigest()}{suffix}"
+        await f.seek(0)
+        await storage.write_bytes(storage.path("uploads", final_name), path)
+    return final_name, mime
 
 
 @router.post("/job")

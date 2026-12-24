@@ -17,6 +17,7 @@ A Dockerfile is present in the repository's root directory.
    OPENAI_API_KEY=sk-...
    BLOB_STORE_CONNECTION_STRING=
    MONGODB_URI=mongodb+srv://
+   AZURE_STORAGE_QUEUE_CONNECTION_STRING=
    ```
 3. Run the service:
    ```sh
@@ -42,10 +43,11 @@ A Dockerfile is present in the repository's root directory.
 5. Visit `https://<your>.up.railway.app/docs` to confirm Swagger UI loads.
 
 ## Presentation job queue
-Presentation jobs run in a worker process. The API saves a job and publishes a message. Set `QUEUE_PROVIDER` to `mongo` (default), `nats` or `azure_storage_queue`. Set `SHIKSHA_ROLE=worker` on the worker. See `shiksha-api/app-service/README.md` for the settings of each provider.
+Presentation jobs run in a worker process. The API saves a job and publishes a message. Set `QUEUE_PROVIDER` to `azure_storage_queue` (default), `mongo` or `nats`. Set `SHIKSHA_ROLE=worker` on the worker. See `shiksha-api/app-service/README.md` for the settings of each provider.
 
-> **Upgrade warning:** The default `SHIKSHA_ROLE` is `api`. The `api` role runs no jobs. If you deploy with no environment change, every job stays queued.
-> Before you upgrade, do one of these steps:
+> **Upgrade warning:** The default `SHIKSHA_ROLE` is `api`. The `api` role runs no jobs. If you deploy with no environment change, the app does not start, because the queue connection string is empty.
+> Set `AZURE_STORAGE_QUEUE_CONNECTION_STRING` on the API and the worker. With the default queue provider, the app does not start without it.
+> Before you upgrade, also do one of these steps:
 > - Set `SHIKSHA_ROLE=all` on the existing app.
 > - Deploy a second copy of the same image with `SHIKSHA_ROLE=worker`. Give it the same environment and the same blob storage.
 

@@ -27,6 +27,9 @@ WORKDIR /src
 
 COPY shiksha-api/app-service ./shiksha-api/app-service
 
+# compiling at pod start raises peak memory by about 65 MB
+RUN shiksha-api/app-service/.venv/bin/python -m compileall -q -j 0 shiksha-api/app-service components
+
 # -------- Stage 2: Runtime --------
 FROM python:3.11.9-slim
 

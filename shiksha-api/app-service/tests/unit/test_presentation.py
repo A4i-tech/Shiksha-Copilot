@@ -1,5 +1,6 @@
 import time
 import uuid
+from contextlib import nullcontext
 
 import aiohttp
 import pytest
@@ -8,6 +9,7 @@ from pydantic_ai.usage import RunUsage
 
 from app.messaging.consumer import RetryAfter
 from app.models.presentation import JobDetail, PresentationOutline, SectionSpec, SlideSpec, to_info
+from app.services.presentation import agent, docparser
 from app.services.presentation.job import FenceLost, JobCancelled
 from app.services.presentation.agent import DesignerDeps, _ImageResolverMixin, designer, next_slide_spec
 from app.services.presentation.service import PresentationService
@@ -106,6 +108,28 @@ def make_job(**kwargs):
 
 def make_service(job):
     return PresentationService(None, FakeJobs(job), False, 5, 1, 1, 1)
+
+
+@pytest.mark.asyncio
+async def test_resume_saves_a_slide_that_the_metadata_counts_but_the_deck_lacks(monkeypatch):
+    design = {"slides_completed": ["welcome"], "slides_created": 1}
+    job = make_job(status="creating_slides", metadata={"plan": {"outline": outline().model_dump()}, "design": design})
+    service = PresentationService(Storage("memory", "resume"), FakeJobs(job), False, 5, 1, 1, 1)
+    saves = []
+
+    async def fake_design(storage, prs, data, figures_dir, outline, metadata, instruction):
+        yield agent.ShikshaCheckpointEvent(metadata=metadata)
+        # the rebuilt slide brings slides_created back to the number already stored
+        metadata["slides_completed"].append("first")
+        yield agent.ShikshaCheckpointEvent(metadata=metadata)
+
+    async def save(storage, prs, path): saves.append(len(job.metadata["design"]["slides_completed"]))
+
+    monkeypatch.setattr(service.storage, "read", lambda path: nullcontext())  # Storage.read fails on Windows
+    monkeypatch.setattr(agent, "design", fake_design)
+    monkeypatch.setattr(docparser, "save_pptx", save)
+    await service._actually_run_job(job)
+    assert saves == [1, 2, 2]  # new deck, rebuilt slide, end of design
 
 
 @pytest.mark.asyncio

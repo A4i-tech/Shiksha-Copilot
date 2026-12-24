@@ -54,7 +54,7 @@ curl -sSL https://install.python-poetry.org | python3 -
 2. Install dependencies:
 
 ```bash
-poetry install
+poetry install --extras azure-queue
 ```
 
 3. Activate the virtual environment:
@@ -102,6 +102,9 @@ S3_REGION=us-east-1
 # Qdrant Configuration (Optional - for QdrantRagOpsAdapter)
 QDRANT_URL=http://localhost:6333
 QDRANT_API_KEY=your_qdrant_api_key
+
+# Presentation job queue (Required with the default QUEUE_PROVIDER)
+AZURE_STORAGE_QUEUE_CONNECTION_STRING=your_azure_storage_connection_string
 ```
 
 **Required Environment Variables:**
@@ -112,6 +115,7 @@ QDRANT_API_KEY=your_qdrant_api_key
 - `AZURE_OPENAI_EMBED_MODEL`: Embedding model deployment name
 - `AZURE_PROJECT_ENDPOINT`: Azure AI Foundry project endpoint URL
 - `BLOB_STORE_CONNECTION_STRING`: Azure Storage connection string (for RAG index files)
+- `AZURE_STORAGE_QUEUE_CONNECTION_STRING`: Azure Storage connection string (for the job queue). The app does not start without it. Not required if `QUEUE_PROVIDER` is `mongo` or `nats`.
 - `STORAGE_BACKEND`: `azure` (default) or `s3`. Any other value stops start-up.
 - `S3_ENDPOINT_URL`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`: required when `STORAGE_BACKEND=s3`. An empty value counts as unset. Start-up names every missing setting.
 - `S3_REGION`: S3 region. The default is `us-east-1`.
@@ -181,9 +185,9 @@ Set `QUEUE_PROVIDER` to choose the queue. Every provider implements the `Broker`
 
 | `QUEUE_PROVIDER` | Needs | Notes |
 |---|---|---|
-| `mongo` (default) | `PRES_MONGODB_URL` | No extra service. Idle workers poll MongoDB every 1 s. |
+| `mongo` | `PRES_MONGODB_URL` | No extra service. Idle workers poll MongoDB every 1 s. |
 | `nats` | `PRES_MONGODB_URL`, `NATS_URL`, optional `NATS_CREDS` | Run `poetry install --extras nats`. Needs NATS 2.12 or newer. Push delivery. Integration test needs a live server, so CI skips it. |
-| `azure_storage_queue` | `PRES_MONGODB_URL`, `AZURE_STORAGE_QUEUE_CONNECTION_STRING`, extra `azure-queue` | Run `poetry install --extras azure-queue`. Use a storage account. Idle workers poll every 1 s. No dedupe by message id. A cancel reaches a worker at its next job write. |
+| `azure_storage_queue` (default) | `PRES_MONGODB_URL`, `AZURE_STORAGE_QUEUE_CONNECTION_STRING`, extra `azure-queue` | Run `poetry install --extras azure-queue`. Use a storage account. Idle workers poll every 1 s. No dedupe by message id. A cancel reaches a worker at its next job write. |
 
 To add a provider, do these 3 steps:
 
@@ -217,7 +221,7 @@ A progress stream sends a keepalive comment after 15 seconds with no event, so a
 
 Settings:
 
-- `QUEUE_PROVIDER`: `mongo`, `nats` or `azure_storage_queue`. Default `mongo`.
+- `QUEUE_PROVIDER`: `azure_storage_queue`, `mongo` or `nats`. Default `azure_storage_queue`.
 - `AZURE_STORAGE_QUEUE_CONNECTION_STRING`: connection string of the storage account. Required for `azure_storage_queue`.
 - `NATS_URL`: address of the NATS server. Use a comma-separated list for several servers. Default `nats://localhost:4222`.
 - `NATS_CREDS`: path to a NATS credentials file. Default none. Deployed workers set `NATS_CREDS` only when `QUEUE_PROVIDER` is `nats`. The `nkeys` extra is then required.
