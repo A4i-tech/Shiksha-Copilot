@@ -9,8 +9,7 @@ inputs:
     required: true
     description: One Name=URL per line
   deadline-seconds:
-    required: false
-    default: "900"
+    required: true
     description: Total time to keep polling
 
 runs:

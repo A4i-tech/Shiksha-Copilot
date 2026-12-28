@@ -408,9 +408,7 @@ jobs:
           e2e_desc = status_desc(e2e_res)
 
           def get_desc(status, res):
-              if status: return "Deployed"
-              if res == 'skipped': return "Skipped"
-              return f"Status: {res}"
+              return "Deployed" if status else status_desc(res)
 
           fe_desc = get_desc(fe_status, os.environ.get('FE_RES'))
           api_desc = get_desc(api_status, os.environ.get('API_RES'))
@@ -434,10 +432,12 @@ jobs:
               {"name": "Performance", "description": perf_desc, "url": os.environ.get('RUN_URL')},
               {"name": "E2E Backend", "description": e2e_desc, "url": os.environ.get('RUN_URL')}
           ]
-          # Staging api is cluster-internal only, so no API row on staging pushes
           if os.environ.get('GITHUB_REF_NAME') == 'a4i/staging':
-              services = [s for s in services if s["name"] != "API"]
+              # Staging api is cluster-internal only, so the API row shows the CI result
+              services = [{**s, "name": "API (CI)", "description": status_desc(os.environ.get('API_RES')), "url": os.environ['RUN_URL']} if s["name"] == "API" else s for s in services]
               services.append({"name": "Health Check (Staging)", "description": status_desc(hc_res), "url": os.environ['RUN_URL']})
+          else:
+              services.append({"name": "Health Check (Prod)", "description": status_desc(hc_res), "url": os.environ['RUN_URL']})
 
           with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
               f.write(f"heading_color={color}\n")
