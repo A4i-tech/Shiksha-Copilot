@@ -166,7 +166,7 @@ class ScheduleManager extends BaseManager {
 	async getBySchool(user, fromDate, toDate, teacherClass ,teacherSchedule) {
 		const teacherId = user._id;
 		const schoolId = schoolDependency(user.roles);
-		const classes = user.profiles.teacher.classes;
+		const classes = user.profiles.teacher?.classes ?? [];
 
 		let teacherClasses = [];
 

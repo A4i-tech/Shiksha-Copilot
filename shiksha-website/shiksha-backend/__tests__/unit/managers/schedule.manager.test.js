@@ -39,3 +39,14 @@ describe("ScheduleManager.create", () => {
     await expect(manager.create(request([slot, slot]))).resolves.toMatchObject({ success: false, message: "Duplicate time slot detected" });
   });
 });
+
+describe("ScheduleManager.getBySchool", () => {
+  it("returns no classes for a school user without a teacher profile", async () => {
+    const dao = { getBySchool: jest.fn().mockResolvedValue([]) };
+    ScheduleDao.mockImplementation(() => dao);
+    const { user } = request([]);
+    await expect(new ScheduleManager().getBySchool({ ...user, profiles: {} }, "2026-12-21", "2026-12-27", undefined, "true"))
+      .resolves.toMatchObject({ success: true, data: [] });
+    expect(dao.getBySchool).toHaveBeenCalledWith("school-1", [], "2026-12-21", "2026-12-27", "teacher-1", "true");
+  });
+});
