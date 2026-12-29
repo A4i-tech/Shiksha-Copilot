@@ -1,5 +1,4 @@
 import asyncio
-import hashlib
 from io import BytesIO
 import os
 import shutil
@@ -10,10 +9,10 @@ import aiohttp
 import pathlib
 from app.config import settings
 from app.models.presentation import ImageSearchResult, ImageSearchResults, YouTubeVideoResult
+from app.services.presentation.docparser import MAX_FIGURE_SIDE
 from app.utils.storage import Storage
 from app.utils.utils import local_unique_id
-from fastapi import UploadFile
-import magic
+from PIL import Image, UnidentifiedImageError
 from pydantic import HttpUrl, validate_call
 import logging
 from html.parser import HTMLParser
@@ -71,16 +70,22 @@ async def youtube_video_search(query: str, max_results: int) -> list[YouTubeVide
     if not settings.youtube_api_key:
         raise ValueError("Cannot browse for videos - no YouTube API key is configured.")
 
-    async with _client() as client:
-        response = await client.get("https://www.googleapis.com/youtube/v3/search", params={
-            "part": "snippet",
-            "q": query,
-            "type": "video",
-            "maxResults": max_results,
-            "safeSearch": "strict",
-            "key": settings.youtube_api_key
-        })
-        data = await response.json()
+    try:
+        async with _client() as client:
+            response = await client.get("https://www.googleapis.com/youtube/v3/search", params={
+                "part": "snippet",
+                "q": query,
+                "type": "video",
+                "maxResults": max_results,
+                "safeSearch": "strict",
+                "key": settings.youtube_api_key
+            })
+            data = await response.json()
+    except aiohttp.ContentTypeError:
+        raise RuntimeError("YouTube search returned a reply that is not JSON. Try again later.") from None
+    except aiohttp.ClientResponseError as e:
+        # the aiohttp error text holds the request URL, which carries the API key
+        raise RuntimeError(f"YouTube search failed with HTTP {e.status}. Check the YouTube API key and quota.") from None
     return _youtube_process_response(data)
 
 
@@ -115,7 +120,7 @@ def _wikimedia_process_response(data: dict) -> list[ImageSearchResult]:
         attr_parser = TextInHTMLParser()
         attr_parser.feed(attribution)
         results.append(ImageSearchResult(
-            url=image_url,
+            url=image_info["thumburl"],
             description=
                 extmetadata.get("ImageDescription", {}).get("value", None) or
                 extmetadata.get("ObjectName", {}).get("value", None) or
@@ -138,7 +143,7 @@ async def _wikimedia_image_search(session: aiohttp.ClientSession, query: str, ma
         "gsrlimit": max_results_per_query,
         "prop": "imageinfo",
         "iiprop": "url|extmetadata",
-        "iiurlwidth": 800,
+        "iiurlwidth": MAX_FIGURE_SIDE,
     }) as response:
         return _wikimedia_process_response(await response.json())
 
@@ -174,34 +179,40 @@ async def resolve_image(image: str, is_url: bool, storage: Storage | None = None
         path = storage.path(local_dir, image)
         if not await storage.exists(path):
             raise ValueError(f"Image not found: {image}")
-        return BytesIO(await storage.read_bytes(storage.path(local_dir, image)))
+        data = await storage.read_bytes(path)
+    else:
+        async with _client() as session, session.get(image) as resp:
+            data = await resp.read()
 
-    async with _client() as session, session.get(image) as resp:
-        return BytesIO(await resp.read())
+    try:
+        return await asyncio.to_thread(_downscale, data)
+    except UnidentifiedImageError:
+        raise ValueError("This file is not a supported picture. Choose another picture.") from None
 
 
-async def save_file_with_hash(storage: Storage, file: UploadFile, filename: str, allowed_mimes: set[str], chunk_size: int, max_size: int) -> tuple[str, str]:
-    suffix = pathlib.Path(filename).suffix.lower()
-    sha256 = hashlib.sha256()
-    total = 0
-    async with aiofiles.tempfile.NamedTemporaryFile(suffix=suffix) as f:
-        while buf := await file.read(chunk_size):
-            total += len(buf)
-            if total > max_size: raise ValueError(f"Bad file size (expected <= {max_size}, got > {total})")
+_PPTX_FORMATS = {"BMP", "GIF", "JPEG", "PNG", "TIFF"}
 
-            await f.write(buf)
-            sha256.update(buf)
 
-        await f.flush()
-        await f.seek(0)
-        path = pathlib.Path(str(f.name))
-        mime = await asyncio.to_thread(magic.from_file, path, mime=True)
-        if mime not in allowed_mimes: raise ValueError("Unexpected mime (%s)" % mime)
-
-        final_name = f"{sha256.hexdigest()}{suffix}"
-        await f.seek(0)
-        await storage.write_bytes(storage.path("uploads", final_name), path)
-    return final_name, mime
+def _downscale(data: bytes) -> BytesIO:
+    with Image.open(BytesIO(data)) as picture:
+        supported = picture.format in _PPTX_FORMATS
+        # an animation loses its frames on resize
+        if supported and (getattr(picture, "is_animated", False) or max(picture.size) <= MAX_FIGURE_SIDE):
+            return BytesIO(data)
+        # MPO is a camera JPEG
+        fmt = picture.format if supported else "JPEG" if picture.format == "MPO" else "PNG"
+        exif, icc = picture.info.get("exif", b""), picture.info.get("icc_profile")
+        if picture.mode.startswith("I;16"):
+            # resize rejects 16-bit, and convert("L") alone clips it
+            picture = picture.convert("I").point(lambda v: v / 256).convert("L")
+        # thumbnail() drafts to a square box, so a landscape JPEG would decode at full size
+        scale = min(1, MAX_FIGURE_SIDE / max(picture.size))
+        picture.draft(None, (round(picture.width * scale), round(picture.height * scale)))
+        picture.thumbnail((MAX_FIGURE_SIDE, MAX_FIGURE_SIDE), reducing_gap=1.0)
+        out = BytesIO()
+        picture.save(out, format=fmt, exif=exif, icc_profile=icc)
+    out.seek(0)
+    return out
 
 
 # This CNAME is used to form dummy urls from real urls, before sending the url over to agent.
