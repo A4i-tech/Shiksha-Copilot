@@ -35,6 +35,6 @@ export class AgenticJourneyPromptService {
   }
 
   go() {
-    window.open(`${journeyUrl}/login`, '_blank', 'noopener');
+    window.open(`${journeyUrl}/#token=${encodeURIComponent(localStorage.getItem('token') ?? '')}`, '_blank', 'noopener');
   }
 }
