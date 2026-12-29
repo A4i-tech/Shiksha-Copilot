@@ -117,6 +117,9 @@ jobs:
       needs.ci-frontend.result == 'success' &&
       needs.ci-api.result == 'success' &&
       needs.ci-backend.result == 'success'
+    concurrency:
+      group: health-check-staging
+      cancel-in-progress: true
     runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
     timeout-minutes: 20
     steps:
@@ -337,7 +340,7 @@ jobs:
 
   notify:
     runs-on: ubuntu-latest
-    if: ${{ always() && github.event_name == 'push' && (github.ref_name == 'a4i/main' || github.ref_name == 'a4i/staging') }}
+    if: ${{ always() && github.event_name == 'push' && (github.ref_name == 'a4i/main' || github.ref_name == 'a4i/staging') && needs.health-check-staging.result != 'cancelled' }}
     needs: [ci-frontend, ci-api, ci-backend, ci-workflow, health-check, health-check-staging, cd-api-prod, cd-backend-prod, cd-frontend-prod, regression-tests, performance-tests, integration-backend]
     timeout-minutes: 10
     steps:
