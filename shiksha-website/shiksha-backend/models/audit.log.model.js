@@ -6,7 +6,7 @@ const auditLogSchema = new Schema(
   {
     eventType: {
       type: String,
-      enum: ["Schools Import", "Schools Export", "Teachers Import", "Teachers Export", "Teachers Role Change", "Content Activity Export", "Dashboard Token", "Dashboard Board Save"],
+      enum: ["Schools Import", "Schools Export", "Teachers Import", "Teachers Export", "Teachers Role Change", "Teachers Delete", "Teachers Edit", "Content Activity Export", "Dashboard Token", "Dashboard Board Save"],
       required: true,
     },
     status: {

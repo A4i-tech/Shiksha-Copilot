@@ -1,5 +1,5 @@
 const CHARTS = require("../config/analytics.charts.json");
-const { supersetGet } = require("./superset.helper.js");
+const { restGet } = require("../services/analytics.service.js");
 const { saveBoard, chartsMismatch } = require("./dashboard.boards.js");
 
 const PREFIX = "board-";
@@ -19,14 +19,14 @@ function pairBoards(dashboards) {
     }));
 }
 
-const sliceNames = async (dashboard) => (await supersetGet(`/dashboard/${dashboard.id}/charts`)).map((chart) => chart.slice_name);
-const embeddedUuid = async (dashboard) => (await supersetGet(`/dashboard/${dashboard.id}/embedded`)).uuid;
+const sliceNames = async (dashboard) => (await restGet(`/dashboard/${dashboard.id}/charts`)).map((chart) => chart.slice_name);
+const embeddedUuid = async (dashboard) => (await restGet(`/dashboard/${dashboard.id}/embedded`)).uuid;
 
 // Skip a board that cannot be embedded, holds an unknown chart, or has a mobile twin with other charts.
 async function syncBoards() {
   const query = encodeURIComponent(`(filters:!((col:slug,opr:ct,value:'${PREFIX}')),page_size:100)`);
   const saved = [];
-  for (const { boardKey, desktop, mobile } of pairBoards(await supersetGet(`/dashboard/?q=${query}`))) {
+  for (const { boardKey, desktop, mobile } of pairBoards(await restGet(`/dashboard/?q=${query}`))) {
     try {
       const chartKeys = (await sliceNames(desktop)).map((name) => keyBySlice.get(name));
       if (chartKeys.includes(undefined)) throw new Error("the dashboard holds a chart that is not in the catalog");

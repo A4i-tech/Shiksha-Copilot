@@ -17,6 +17,7 @@ A Dockerfile is present in the repository's root directory.
    OPENAI_API_KEY=sk-...
    BLOB_STORE_CONNECTION_STRING=
    MONGODB_URI=mongodb+srv://
+   AZURE_STORAGE_QUEUE_CONNECTION_STRING=
    ```
 3. Run the service:
    ```sh
@@ -40,6 +41,15 @@ A Dockerfile is present in the repository's root directory.
 3. Click **Deploy** to redeploy with the updated environment variables. Wait for successful build.
 4. Go to **Networking** → **Public Networking** → **Generate Domain**, copy `https://<your>.up.railway.app`.
 5. Visit `https://<your>.up.railway.app/docs` to confirm Swagger UI loads.
+
+## Presentation job queue
+Presentation jobs run in a worker process. The API saves a job and publishes a message. Set `QUEUE_PROVIDER` to `azure_storage_queue` (default), `mongo` or `nats`. Set `SHIKSHA_ROLE=worker` on the worker. See `shiksha-api/app-service/README.md` for the settings of each provider.
+
+> **Upgrade warning:** The default `SHIKSHA_ROLE` is `api`. The `api` role runs no jobs. If you deploy with no environment change, the app does not start, because the queue connection string is empty.
+> Set `AZURE_STORAGE_QUEUE_CONNECTION_STRING` on the API and the worker. With the default queue provider, the app does not start without it.
+> Before you upgrade, also do one of these steps:
+> - Set `SHIKSHA_ROLE=all` on the existing app.
+> - Deploy a second copy of the same image with `SHIKSHA_ROLE=worker`. Give it the same environment and the same blob storage.
 
 ## Evaluate the service
 Verify the service is running by visiting the `/health` endpoint or by executing `curl -s 'http://<your-url>/health' -H 'accept: application/json'`.

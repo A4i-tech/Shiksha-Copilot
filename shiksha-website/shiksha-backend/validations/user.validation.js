@@ -62,7 +62,10 @@ const bulkUploadSchema = Joi.object({
 	profiles: Joi.object({ teacher: teacherProfileSchema.required() }).required(),
 });
 
-const validateBulkRoleChange = validateRequest(Joi.object({ userIds: Joi.array().items(objectId).unique().min(1).required(), roleId: objectId.required() }));
+const bulkIds = Joi.array().items(objectId).unique().min(1).required();
+const validateBulkRoleChange = validateRequest(Joi.object({ userIds: bulkIds, roleId: objectId.required() }));
+const validateBulkDelete = validateRequest(Joi.object({ userIds: bulkIds }));
+const validateBulkEdit = validateRequest(Joi.object({ userIds: bulkIds, schoolId: objectId, isActive: Joi.boolean().strict() }).or("schoolId", "isActive"));
 const validatePreferredLanguageUpdate = validateRequest(Joi.object({ preferredLanguage: Joi.string().valid("en", "kn", "tg").required() }));
 const validateUserCreate = validateRequest(userSchema);
 const validateUserGetByPhone = validateRequest(Joi.object({ phone: Joi.string().pattern(phoneNumberPattern).required() }));
@@ -96,6 +99,8 @@ module.exports = {
 	validateUserList,
 	validateUserUpdate,
 	validateBulkRoleChange,
+	validateBulkDelete,
+	validateBulkEdit,
 	validateSetProfile,
 	validatePreferredLanguageUpdate,
 };

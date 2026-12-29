@@ -12,6 +12,8 @@ const {
 	validateSetProfile,
 	validatePreferredLanguageUpdate,
 	validateBulkRoleChange,
+	validateBulkDelete,
+	validateBulkEdit,
 } = require("../validations/user.validation.js");
 
 const userController = new UserController();
@@ -100,6 +102,24 @@ router.post(
 	requirePermission("role.assign"),
 	validateBulkRoleChange,
 	asyncMiddleware(userController.bulkChangeRole.bind(userController))
+);
+
+router.post(
+	"/users/bulk-delete",
+	isAuthenticated,
+	requirePermission("user.delete"),
+	validateBulkDelete,
+	asyncMiddleware(userController.bulkDelete.bind(userController))
+);
+
+router.post(
+	"/users/bulk-edit",
+	isAuthenticated,
+	requirePermission("user.edit"),
+	(req, res, next) => req.body.schoolId ? requirePermission("role.assign")(req, res, next) : next(),
+	(req, res, next) => req.body.isActive !== undefined ? requirePermission("user.delete")(req, res, next) : next(),
+	validateBulkEdit,
+	asyncMiddleware(userController.bulkEdit.bind(userController))
 );
 
 router.post(

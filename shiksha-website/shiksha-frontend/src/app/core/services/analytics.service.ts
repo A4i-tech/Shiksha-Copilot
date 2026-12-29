@@ -3,6 +3,12 @@ import { HttpClient } from '@angular/common/http';
 import { firstValueFrom, Observable, takeUntil } from 'rxjs';
 import { environment } from '../../../environments/environment';
 
+interface ApiEnvelope<T> {
+  success: boolean;
+  message: string;
+  data: T;
+}
+
 interface GuestTokenResponse {
   token: string;
   dashboardUuid: string;
@@ -36,12 +42,14 @@ export interface DistrictDrillResponse {
 }
 
 @Injectable({ providedIn: 'root' })
-export class SupersetService {
+export class AnalyticsService {
   dashboardUuid = '';
   mobileDashboardUuid: string | null = null;
   supersetUrl = '';
   scope: DashboardScope | null = null;
   viewer: DashboardViewer | null = null;
+
+  private readonly baseUrl = `${environment.apiUrl}/analytics`;
 
   constructor(private http: HttpClient) {}
 
@@ -49,28 +57,28 @@ export class SupersetService {
   // Always does a real fetch, no shared cache: two overlapping callers (e.g. rapid re-embeds)
   // must not be able to steal or clobber each other's token.
   getGuestToken(cancel$?: Observable<void>): Promise<string> {
-    let req$ = this.http.post<GuestTokenResponse>(`${environment.apiUrl}/superset/guest-token`, {});
+    let req$ = this.http.post<ApiEnvelope<GuestTokenResponse>>(`${this.baseUrl}/guest-token`, {});
     if (cancel$) req$ = req$.pipe(takeUntil(cancel$));
-    return firstValueFrom(req$).then((res) => {
-      this.dashboardUuid = res.dashboardUuid;
-      this.mobileDashboardUuid = res.mobileDashboardUuid;
-      this.supersetUrl = res.supersetUrl;
-      this.scope = res.scope;
-      this.viewer = res.viewer;
-      return res.token;
+    return firstValueFrom(req$).then(({ data }) => {
+      this.dashboardUuid = data.dashboardUuid;
+      this.mobileDashboardUuid = data.mobileDashboardUuid;
+      this.supersetUrl = data.supersetUrl;
+      this.scope = data.scope;
+      this.viewer = data.viewer;
+      return data.token;
     });
   }
 
   getSyncStatus(): Promise<Date | null> {
     return firstValueFrom(
-      this.http.get<{ lastSyncAt: string | null }>(`${environment.apiUrl}/analytics/sync-status`)
-    ).then((res) => res.lastSyncAt ? new Date(res.lastSyncAt) : null);
+      this.http.get<ApiEnvelope<{ lastSyncAt: string | null }>>(`${this.baseUrl}/sync-status`)
+    ).then(({ data }) => data.lastSyncAt ? new Date(data.lastSyncAt) : null);
   }
 
   getDistrictDrillData(district: string): Promise<DistrictDrillResponse> {
     const params = new URLSearchParams({ district });
     return firstValueFrom(
-      this.http.get<DistrictDrillResponse>(`${environment.apiUrl}/superset/district-drill?${params}`)
-    );
+      this.http.get<ApiEnvelope<DistrictDrillResponse>>(`${this.baseUrl}/district-drill?${params}`)
+    ).then(({ data }) => data);
   }
 }

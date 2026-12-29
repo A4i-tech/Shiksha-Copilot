@@ -1,13 +1,13 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { TranslateService } from '@ngx-translate/core';
-import { DashboardViewer, SupersetService } from 'src/app/core/services/superset.service';
+import { DashboardViewer, AnalyticsService } from 'src/app/core/services/analytics.service';
 import { LeadersDashboardComponent } from './leaders-dashboard.component';
 
 describe('LeadersDashboardComponent viewerLabel', () => {
   const labelFor = (viewer: DashboardViewer | null): string => {
-    const superset = { viewer } as unknown as SupersetService;
+    const analytics = { viewer } as unknown as AnalyticsService;
     const translate = { instant: (key: string) => `[${key}]` } as unknown as TranslateService;
-    return new LeadersDashboardComponent(superset, {} as BreakpointObserver, translate).viewerLabel;
+    return new LeadersDashboardComponent(analytics, {} as BreakpointObserver, translate).viewerLabel;
   };
 
   it('is empty when there is no viewer', () => {
