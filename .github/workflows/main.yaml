@@ -47,67 +47,18 @@ jobs:
     uses: ./.github/workflows/shiksha-coverage-summary.yml
     secrets: inherit  # nosemgrep: yaml.github-actions.security.secrets-inherit.secrets-inherit
 
-  cd-api-prod:
-    name: Deploy api
-    needs: ci-api
-    if: github.event_name == 'push' && github.ref_name == 'a4i/main'
-    uses: ./.github/workflows/deploy-azure-webapp.yml
-    with:
-      azure-webapp-name: ${{ vars.AZURE_WEBAPP_NAME_API }}
-      image-tag: ${{ needs.ci-api.outputs['tag_primary'] }}
-    secrets:
-      AZURE_WEBAPP_PUBLISH_PROFILE: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE_API }}
-
-  cd-backend-prod:
-    name: Deploy backend
-    needs: ci-backend
-    if: github.event_name == 'push' && github.ref_name == 'a4i/main'
-    uses: ./.github/workflows/deploy-azure-webapp.yml
-    with:
-      azure-webapp-name: ${{ vars.AZURE_WEBAPP_NAME_BACKEND }}
-      image-tag: ${{ needs.ci-backend.outputs['tag_primary'] }}
-    secrets:
-      AZURE_WEBAPP_PUBLISH_PROFILE: ${{ secrets.AZURE_WEBAPP_PUBLISH_PROFILE_BACKEND }}
-
-  cd-frontend-prod:
-    needs: cd-backend-prod
-    if: github.event_name == 'push' && github.ref_name == 'a4i/main'
-    uses: ./.github/workflows/cicd-frontend.yaml
-    secrets:
-      AZURE_STATIC_WEB_APPS_API_TOKEN: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
-    with:
-      deploy_name: shiksha-frontend-prod
-      deploy_target: azure-swa
-      environment: production
-      api_url: ${{ needs.cd-backend-prod.result == 'success' && format('{0}/api', needs.cd-backend-prod.outputs['service-url']) || '' }}
-      turnstile_site_key: ${{ vars.TURNSTILE_SITE_KEY }}
-
   health-check:
     name: Health Check
-    # Prod only, staging CD notification is separate work.
-    needs: [cd-frontend-prod, cd-api-prod, cd-backend-prod]
-    if: |
-      always() &&
-      github.event_name == 'push' && github.ref_name == 'a4i/main' &&
-      needs.cd-frontend-prod.result == 'success' &&
-      needs.cd-api-prod.result == 'success' &&
-      needs.cd-backend-prod.result == 'success'
+    # Prod only. ArgoCD Image Updater rolls the :prod digest, this just confirms it landed.
+    needs: [ci-frontend, ci-api, ci-backend]
+    if: github.event_name == 'push' && github.ref_name == 'a4i/main'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Resolve URLs
-        id: urls
-        run: |
-          echo "frontend=${{ needs.cd-frontend-prod.outputs.page_url }}" >> $GITHUB_OUTPUT
-          echo "backend=${{ needs.cd-backend-prod.outputs['service-url'] }}" >> $GITHUB_OUTPUT
-          echo "api=${{ needs.cd-api-prod.outputs['service-url'] }}" >> $GITHUB_OUTPUT
-
       - name: Verify Services
         env:
           EXPECTED_BUILD: ${{ github.sha }}
-          FRONTEND_URL: ${{ steps.urls.outputs.frontend }}
-          BACKEND_URL: ${{ steps.urls.outputs.backend }}
-          API_URL: ${{ steps.urls.outputs.api }}
+          PROD_URL: https://shikshacopilot.in
         run: |
           trap 'echo "Cancelled"; exit 1' TERM INT
 
@@ -125,9 +76,9 @@ jobs:
 
           for ((i=1; i<=30; i++)); do
             echo "--- Attempt $i/30 ---"
-            check_build "Frontend" "$FRONTEND_URL/health.json" && \
-            check_build "Backend"  "$BACKEND_URL/health" && \
-            check_build "API"      "$BACKEND_URL/health-api" && \
+            check_build "Frontend" "$PROD_URL/health.json" && \
+            check_build "Backend"  "$PROD_URL/health" && \
+            check_build "API"      "$PROD_URL/health-api" && \
             { echo "All services on build $EXPECTED_BUILD"; exit 0; }
             sleep 15 & wait $!
           done
@@ -331,7 +282,7 @@ jobs:
   notify:
     runs-on: ubuntu-latest
     if: ${{ always() && github.event_name == 'push' && (github.ref_name == 'a4i/main' || github.ref_name == 'a4i/staging') }}
-    needs: [ci-frontend, ci-api, ci-backend, ci-workflow, health-check, cd-api-prod, cd-backend-prod, cd-frontend-prod, regression-tests, performance-tests, integration-backend]
+    needs: [ci-frontend, ci-api, ci-backend, ci-workflow, health-check, regression-tests, performance-tests, integration-backend]
     timeout-minutes: 10
     steps:
       - name: Checkout
@@ -348,12 +299,12 @@ jobs:
       - name: Generate Status JSON
         id: status
         env:
-          FE_RES: ${{ (github.ref_name == 'a4i/staging' && needs.ci-frontend.result) || needs.cd-frontend-prod.result }}
-          API_RES: ${{ needs.cd-api-prod.result }}
-          BE_RES: ${{ (github.ref_name == 'a4i/staging' && needs.ci-backend.result) || needs.cd-backend-prod.result }}
-          FE_URL: ${{ (github.ref_name == 'a4i/staging' && vars.KUBE_STAGING_FRONTEND_URL) || needs.cd-frontend-prod.outputs.page_url }}
-          API_URL: ${{ needs.cd-api-prod.outputs['service-url'] }}
-          BE_URL: ${{ (github.ref_name == 'a4i/staging' && vars.KUBE_STAGING_FRONTEND_URL) || needs.cd-backend-prod.outputs['service-url'] }}
+          FE_RES: ${{ (github.ref_name == 'a4i/staging' && needs.ci-frontend.result) || needs.health-check.result }}
+          API_RES: ${{ needs.health-check.result }}
+          BE_RES: ${{ (github.ref_name == 'a4i/staging' && needs.ci-backend.result) || needs.health-check.result }}
+          FE_URL: ${{ (github.ref_name == 'a4i/staging' && vars.KUBE_STAGING_FRONTEND_URL) || 'https://shikshacopilot.in' }}
+          API_URL: https://shikshacopilot.in
+          BE_URL: ${{ (github.ref_name == 'a4i/staging' && vars.KUBE_STAGING_FRONTEND_URL) || 'https://shikshacopilot.in' }}
           E2E_RES: ${{ needs.integration-backend.result }}
           RUN_URL: "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
         run: |

@@ -4,7 +4,6 @@ This folder contains the full **Shiksha Co-Pilot** web application, including:
 
 - **Frontend**: Angular-based user interface (`shiksha-frontend/` folder)
 - **Backend**: Node.js/Express APIs (`shiksha-backend/` folder)
-- **ARM Deployment Template**: Infrastructure as Code for Azure deployment (`shiksha-arm-template/` folder)
 
 ## Structure
 
@@ -12,7 +11,6 @@ This folder contains the full **Shiksha Co-Pilot** web application, including:
 shiksha-website/
 ├── shiksha-frontend/       # Angular frontend application
 ├── shiksha-backend/        # Node.js backend API server
-├── shiksha-arm-template/   # Azure ARM deployment templates
 └── README.md               # This overview file
 ```
 
@@ -26,5 +24,4 @@ Each folder has its own README with setup and running instructions:
 ## Prerequisites
 
 - Angular CLI (frontend)  
-- Node.js, npm, MongoDB (backend)  
-- Azure account (for ARM deployment)
+- Node.js, npm, MongoDB (backend)
