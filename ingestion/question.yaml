@@ -73,7 +73,7 @@ parameters:
       type: number
       exclusiveMinimum: 0
       multipleOf: 0.5
-      default: 3
+      default: 5
     matching_marks:
       type: number
       exclusiveMinimum: 0
@@ -85,6 +85,11 @@ steps:
   description: Split source PDF into physical pages
   config:
     mode: pdf
+
+- agent: rasterize
+  description: Rasterize pages into image-only PDFs (KTBS text layers are Nudi-encoded)
+  config:
+    dpi: 180
 
 - agent: extract
   description: Extract question-bank metadata
@@ -176,6 +181,10 @@ steps:
         .answers.page_begin as $answer_start
         | all(.records[]; .page_begin < $answer_start)
       feedback: Every chapter must begin before the separate answer section. Extract the printed chapter rows and Answers row exactly.
+    - expr: ([.records[].no] | unique | length) == (.records | length)
+      feedback: Each chapter number must appear once. Re-read the CONTENTS table.
+    - expr: '[.records[].page_begin] | . == sort'
+      feedback: Chapters must be listed in printed order with non-decreasing page numbers.
 - agent: page_stitching
   description: Build zero-overlap question and answer PDF chunks
   config:
@@ -191,13 +200,8 @@ steps:
       | [
           $chapters | to_entries[]
           | .value + {
-              page_end: (
-                $offset
-                + if (.key + 1) < ($chapters | length)
-                  then $chapters[.key + 1].page_begin - 1
-                  else $doc.metadata.toc.answers.page_begin - 1
-                  end
-              )
+              from: ($offset + .value.page_begin),
+              to: ($offset + ($chapters[.key + 1].page_begin // ($doc.metadata.toc.answers.page_begin - 1)))
             }
         ] as $chapter_ranges
       | [
@@ -207,16 +211,18 @@ steps:
               or (.no as $number | $requested_chapters | index($number))
             )
         ] as $selected_chapters
-      | if ($selected_chapters | length) == 0 then
-          error("No requested chapters exist in the table of contents")
+      | ($requested_chapters - [$chapters[].no]) as $unknown
+      | if ($unknown | length) > 0 then
+          error("Chapters not in the table of contents: " + ($unknown | tojson))
         elif $answer_start < 1 or $last_page < $answer_start then
           error("Invalid questions.pdf or answers.pdf page range")
         else
           (
-            $selected_chapters[] as $chapter
-            | ($offset + $chapter.page_begin) as $chapter_start
-            | range($chapter_start; ($chapter.page_end + 1); $chunk_size) as $start
-            | ([($start + $chunk_size - 1), $chapter.page_end] | min) as $end
+            range($chapter_ranges[0].from; $answer_start; $chunk_size) as $start
+            | ([($start + $chunk_size - 1), ($answer_start - 1)] | min) as $end
+            | select(any($selected_chapters[]; .from <= $end and .to >= $start))
+            | (([$chapter_ranges[] | select(.from < $start)] | last) // $chapter_ranges[0]) as $chapter
+            | ([$chapter_ranges[] | select(.from >= $start and .from <= $end) | "\(.no): \(.name)"]) as $starting
             | {
                 kind: "question_chunk",
                 source_pdf: "questions.pdf",
@@ -224,10 +230,12 @@ steps:
                 page: $start,
                 page_begin: $start,
                 page_end: $end,
+                ch_no: $chapter.no,
                 context: (
-                  "This PDF is a zero-overlap continuation of chapter \($chapter.no): \($chapter.name). "
+                  "This PDF starts inside chapter \($chapter.no): \($chapter.name). "
                   + "It contains physical pages \($start)-\($end) from questions.pdf. "
-                  + "A later chapter heading may appear inside this chunk."
+                  + "Chapters that begin on these pages: \($starting | join("; ")). "
+                  + "Text above such a heading belongs to the earlier chapter."
                 ),
                 ids: [
                   $doc.items[]
@@ -260,16 +268,9 @@ steps:
           )
         end
     input: .ids
-    metadata: '{kind, source_pdf, chunk_index, page, page_begin, page_end, context, content_type:
-      "application/pdf"}'
+    metadata: '{kind, source_pdf, chunk_index, page, page_begin, page_end, ch_no, context,
+      content_type: "application/pdf"}'
     replace: true
-
-- agent: rasterize
-  description: Rasterize PDF chunks into image-only PDFs (KTBS text layers are Nudi-encoded)
-  config:
-    foreach: .items[] | select(.metadata.kind == "question_chunk" or .metadata.kind == "answer_chunk")
-    input: '[.id]'
-    dpi: 180
 
 - agent: extract
   description: Identify chapters represented in each answer chunk
@@ -345,7 +346,9 @@ steps:
           description: $description,
           properties: {
             text: {
-              type: "string"
+              type: "string",
+              minLength: 1,
+              pattern: "\\S"
             }
           },
           required: ["text"]
@@ -410,14 +413,11 @@ steps:
       Preserve printed chapter and question numbers. Use the continuation chapter when the chunk begins mid-chapter. A later printed chapter heading overrides it for subsequent records. Use null for ch_no only when neither context nor a visible heading determines it.
     assertions:
     - expr: |-
-        .records
-        | group_by(.ch_no)
-        | all(.[];
-            ([.[].rec_no] | unique | sort) as $numbers
-            | ($numbers | length) < 2
-              or (($numbers[-1] - $numbers[0] + 1) == ($numbers | length))
+        .records as $r
+        | all(range(1; $r | length);
+            $r[.].ch_no != $r[. - 1].ch_no or $r[.].rec_no - $r[. - 1].rec_no <= 1
           )
-      feedback: A printed question number is missing between two returned numbers. Return every intervening outer question and attach its own diagrams to it.
+      feedback: A printed question number is missing between two returned numbers. Return every intervening outer question.
     schema: .recordSchema
 
 - agent: transform
@@ -425,52 +425,41 @@ steps:
   config:
     value: |
       def append_content($base; $extra):
-        if $extra == null then
-          $base
-        elif $base == null then
-          $extra
-        else
-          {
-            text: (
-              [($base.text // ""), ($extra.text // "")]
-              | map(select(test("\\S")))
-              | join("\n")
-            )
-          }
-        end;
+        {text: ([$base.text, $extra.text] | join("\n"))};
 
       def merge_chunks($chunks):
         reduce ($chunks | sort_by(.chunk_index)[]) as $chunk
-          ([];
+          ({records: [], page_end: null};
             ($chunk.raw_questions // {leading_continuation: null, records: []}) as $result
-            | if $result.leading_continuation == null then
+            | if $result.leading_continuation == null
+                or ((${.config.chapters} | length) > 0 and .page_end != $chunk.page_begin - 1) then
                 .
-              elif length == 0 then
+              elif (.records | length) == 0 then
                 error("The first question chunk unexpectedly begins with a continuation")
               else
-                .[length - 1].content = append_content(.[length - 1].content; $result.leading_continuation)
+                .records[-1].content = append_content(.records[-1].content; $result.leading_continuation)
               end
-            | . + [
+            | .records += [
                 $result.records[]
                 | . + {
                     __chunk_id: $chunk.id,
-                    __chunk_index: $chunk.chunk_index
+                    __ch_no: $chunk.ch_no
                   }
               ]
-          );
+            | .page_end = $chunk.page_end
+          )
+        | .records;
 
       def inherit_chapters($records):
         reduce $records[] as $record
-          ({chapter: null, records: []};
-            ($record.ch_no // .chapter) as $chapter
-            | if $chapter == null then
-                error("Cannot determine chapter for question " + ($record.rec_no | tostring))
-              else
-                {
-                  chapter: $chapter,
-                  records: (.records + [$record + {ch_no: $chapter}])
-                }
-              end
+          ({chunk: null, chapter: null, records: []};
+            (if $record.__chunk_id == .chunk then .chapter else $record.__ch_no end) as $inherited
+            | ($record.ch_no // $inherited) as $chapter
+            | {
+                chunk: $record.__chunk_id,
+                chapter: $chapter,
+                records: (.records + [$record + {ch_no: $chapter}])
+              }
           )
         | .records;
 
@@ -481,6 +470,9 @@ steps:
           | {
               id,
               chunk_index: .metadata.chunk_index,
+              page_begin: .metadata.page_begin,
+              page_end: .metadata.page_end,
+              ch_no: .metadata.ch_no,
               raw_questions: (.metadata.raw_questions // {leading_continuation: null, records: []})
             }
         ])
@@ -501,7 +493,6 @@ steps:
   config:
     retries: 3
     concurrency: 4
-    mode: buffered
     foreach: |-
       def intersects($a; $b):
         any($a[]; . as $x | any($b[]; . == $x));
@@ -513,7 +504,7 @@ steps:
         "Required target: chapter " + ($question.ch_no | tostring)
         + ", printed question " + ($question.rec_no | tostring)
         + ". Raw extracted question: " + ($question.content.text // "")
-        + ". Locate its model answer in the buffered answers.pdf chunks. Do not answer from general knowledge.";
+        + ". Locate its model answer in the attached answers.pdf chunks. Do not answer from general knowledge.";
 
       def definitions($allow_grammar):
         {
@@ -543,8 +534,8 @@ steps:
             additionalProperties: false,
             properties: {
               question: ref("ContentList"),
-              answer: ref("ContentList"),
-              keyAnswer: ref("ContentList"),
+              answer: {type: "array", items: ref("Content")},
+              keyAnswer: {type: "array", items: ref("Content")},
               difficulty: ref("Difficulty")
             },
             required: ["question", "answer", "keyAnswer", "difficulty"]
@@ -571,8 +562,8 @@ steps:
                 maxItems: 4,
                 items: ref("McqOption")
               },
-              answer: ref("ContentList"),
-              keyAnswer: ref("ContentList"),
+              answer: {type: "array", items: ref("Content")},
+              keyAnswer: {type: "array", items: ref("Content")},
               difficulty: ref("Difficulty")
             },
             required: ["question", "options", "answer", "keyAnswer", "difficulty"]
@@ -676,18 +667,15 @@ steps:
                 $target_chapters
               )
             )
-          | {id, chunk_index: .metadata.chunk_index}
+          | {id, chunk_index: .metadata.chunk_index, chapters: .metadata.answer_membership.chapters}
         ]
       | sort_by(.chunk_index) as $answer_chunks
-      | if ($answer_chunks | length) == 0 then
-          error(
-            "No answer chunks were routed for chapters "
-            + ($target_chapters | tojson)
-          )
+      | ($target_chapters - [$answer_chunks[].chapters[]]) as $unrouted
+      | if ($unrouted | length) > 0 then
+          error("No answer chunks were routed for chapters " + ($unrouted | tojson))
         else
           .
         end
-      | ([$answer_chunks[].id]) as $answer_ids
       | {
           chunk_id: $chunk.id,
           metadata: $chunk.metadata,
@@ -714,9 +702,9 @@ steps:
     input: .inputs
     path: .metadata.question_models
     prompt: |
-      Use the buffered PDFs to model every schema-required question.
+      Use the attached PDFs to model every schema-required question.
 
-      Call see_next first. The first buffered PDF is the target questions.pdf chunk. Every later buffered PDF is an answers.pdf chunk routed because it contains one or more target chapters. Continue calling see_next until you have located the printed model answer for every required schema property. Do not stop after finding only some answers, and do not answer from general knowledge.
+      The first attached PDF is the target questions.pdf chunk. Every later attached PDF is an answers.pdf chunk routed because it contains one or more target chapters. Do not answer from general knowledge. When the answers PDFs print no answer for a question, return empty answer and keyAnswer arrays.
 
       The dynamic output schema lists every required target with its chapter number, printed question number, and raw question text. It also enforces the exact QuestionModel shape. Return all required properties in one response.
 
@@ -811,6 +799,11 @@ steps:
                   questions: map(.question)
                 })
             ) as $questions
+          | if ($questions | length) == 0 then
+              error("No questions extracted for chapter \($chapter.no): \($chapter.name)")
+            else
+              .
+            end
           | {
               "_id": (
                 "Board=\($metadata.board),"

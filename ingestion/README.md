@@ -171,6 +171,7 @@ Model calls appear under their section. Without the keys, or without the `langfu
 | `chapter.yaml` | Processes a raw government textbook PDF into structured chapter metadata: table of contents, learning outcomes, and topic groups. |
 | `chapter_index.yaml` | Takes one chapter PDF. Reads each page with the OCR engine from `DEFAULT_OCR_ENGINE`, splits the text into chunks of at most `chunk_chars` characters, and embeds each chunk with `text-embedding-ada-002`. |
 | `period_plan.yaml` | Processes a raw government textbook PDF or a learning-outcome xlsx workbook. It builds one payload per chapter and topic group. It then generates the lesson plans. |
+| `question.yaml` | Takes one question-bank PDF with a CONTENTS table and a separate answers section. Extracts the questions and printed answers of each chapter. Needs `omni-ingest` 2.0.1 or later, not the version in `requirements.txt`. Tested with `gpt-4.1`. |
 
 ## Index a chapter
 
