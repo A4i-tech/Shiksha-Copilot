@@ -100,8 +100,8 @@ describe("UserManager.update teacher profile", () => {
     expect((await run({})).profiles.teacher).toEqual(emptyProfile);
   });
 
-  it("does not make a school admin a teacher", async () => {
-    expect((await run({ admin: { state: "KA" } })).profiles.teacher).toBeUndefined();
+  it("gives a school admin a teacher profile", async () => {
+    expect((await run({ admin: { state: "KA" } })).profiles.teacher).toEqual(emptyProfile);
   });
 
   it("fills the missing fields of a partial teacher payload", async () => {

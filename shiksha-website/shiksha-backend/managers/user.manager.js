@@ -29,7 +29,7 @@ const { uploadToStorage } = require("../services/storage.service");
 
 const emptyTeacherProfile = () => ({ facilities: [], classes: [], isProfileCompleted: false });
 
-async function prepareAssignments(input, actor, current, teacher, permission) {
+async function prepareAssignments(input, actor, current, permission) {
   const roles = await Role.find({ _id: { $in: input.map((assignment) => assignment.roleId) }, isDeleted: false });
   const roleById = new Map(roles.map((role) => [String(role._id), role]));
   if (roleById.size !== new Set(input.map((assignment) => assignment.roleId)).size) throw new AppError("One or more selected roles do not exist. Remove the missing role or pick an existing role and save again.", 400);
@@ -55,7 +55,7 @@ async function prepareAssignments(input, actor, current, teacher, permission) {
     if (assignment._id) next._id = assignment._id;
     assignments.push(next);
     if (role.scopeType === "SCHOOL") {
-      if (teacher && school && String(school) !== String(dep)) throw new AppError("A teacher can have role assignments at one school only. Keep one school and remove the others.", 400);
+      if (school && String(school) !== String(dep)) throw new AppError("A user can have school roles at one school only. Keep one school and remove the others.", 400);
       if (!school) school = dep;
     }
   }
@@ -125,7 +125,9 @@ class UserManager extends BaseManager {
     if (existingUser)
       return { success: false, message: "Phone already exists!" };
 
-    const prepared = await prepareAssignments(roles, req.user, [], Boolean(profiles.teacher), "user.create");
+    const prepared = await prepareAssignments(roles, req.user, [], "user.create");
+
+    if (prepared.school) profiles.teacher ||= emptyTeacherProfile();
 
     if (profiles.teacher) {
       if (!prepared.school) throw new AppError("A teacher needs a role assignment at one school. Add a school role assignment and save again.", 400);
@@ -376,7 +378,7 @@ class UserManager extends BaseManager {
       }
     }
 
-    const prepared = payload.roles && await prepareAssignments(payload.roles, actor, user.roles, Boolean(user.profiles.teacher || payload.profiles?.teacher), "role.assign");
+    const prepared = payload.roles && await prepareAssignments(payload.roles, actor, user.roles, "role.assign");
     const schoolRemoved = Boolean(user.profiles.teacher && prepared && !prepared.school);
     const schoolChanged = Boolean(user.profiles.teacher && prepared && prepared.school && String(prepared.school) !== schoolDependency(user.roles));
     if (schoolChanged && !isResourceAllowed(grants, action, await this.schoolDao.getById(prepared.school))) throw new AppError("User is outside your scope", 403);
@@ -401,7 +403,7 @@ class UserManager extends BaseManager {
     } else if (schoolChanged) {
       user.profiles.teacher.isProfileCompleted = false;
       user.profiles.teacher.classes = [];
-    } else if (prepared?.school && !user.profiles.teacher && !user.profiles.admin) {
+    } else if (prepared?.school && !user.profiles.teacher) {
       user.profiles.teacher = emptyTeacherProfile();
     }
     if (forceRelogin) user.isLoginAllowed = false;
