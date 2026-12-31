@@ -1,6 +1,6 @@
 # Security scans on this repo
 
-Semgrep runs on every pull request into `a4i/staging`. CodeQL already runs weekly plus on push/PR into `main` (`.github/workflows/codeql.yml`), unchanged by this addition.
+Semgrep runs on every pull request into `a4i/staging`. CodeQL already runs weekly plus on push/PR into `main`, `a4i/staging` and `a4i/main` (`.github/workflows/codeql.yml`), unchanged by this addition.
 
 | Tool | Role | Blocks merge? | Where results show |
 |------|------|---------------|--------------------|

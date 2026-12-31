@@ -36,7 +36,7 @@ env:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
     timeout-minutes: 15
 
     outputs:
@@ -85,6 +85,7 @@ jobs:
           set -euo pipefail
           # Image must NOT ship assets/env.js; the deployment target mounts/writes it.
           CID=$(docker run -d -p 18080:8000 shiksha-frontend-local)
+          trap 'docker rm -f "$CID" >/dev/null' EXIT
           for i in $(seq 1 10); do
             if curl -fsS http://localhost:18080/ -o /tmp/index.html; then break; fi
             [ "$i" -eq 10 ] && { echo "::error::container never came up"; docker logs "$CID"; exit 1; }
@@ -92,9 +93,8 @@ jobs:
           done
           docker logs "$CID"
           if curl -fsS http://localhost:18080/assets/env.js >/dev/null; then
-            echo "::error::image must not ship assets/env.js"; docker rm -f "$CID" >/dev/null; exit 1
+            echo "::error::image must not ship assets/env.js"; exit 1
           fi
-          docker rm -f "$CID" >/dev/null
           grep -q '<html' /tmp/index.html
 
       # The a11y job hosts this exact image instead of rebuilding it.
@@ -111,7 +111,7 @@ jobs:
           retention-days: 1
 
   push:
-    runs-on: ubuntu-latest
+    runs-on: ${{ fromJSON(vars.CI_RUNNER || '"ubuntu-latest"') }}
     timeout-minutes: 10
     needs: build
 
