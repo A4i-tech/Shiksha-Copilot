@@ -26,6 +26,14 @@ describe('ContentGenerationService', () => {
     req.flush({});
   });
 
+  it('sends the numeric class filter of the lesson list as a string query param', () => {
+    service.getAllList({ currentPage: 1, pageSize: 6, selectedClass: 6 }).subscribe();
+
+    const req = httpMock.expectOne((r) => r.url.endsWith('/teacher-lesson-plan/list'));
+    expect(req.request.params.get('filter[class]')).toBe('6');
+    req.flush({ data: [] });
+  });
+
   it('reads the chapters of a teacher from the chapter list route, with no includeDeleted', () => {
     service.getTopicsSubtopics('CBSE').subscribe();
 

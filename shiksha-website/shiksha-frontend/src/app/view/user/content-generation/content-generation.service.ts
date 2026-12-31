@@ -49,7 +49,7 @@ export class ContentGenerationService extends BaseRestService {
     }
 
     if (paramVals.selectedClass) {
-      params = params.set('filter[class]', paramVals.selectedClass);
+      params = params.set('filter[class]', String(paramVals.selectedClass));
     }
 
     if (paramVals.selectedSubject) {
