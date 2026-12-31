@@ -39,6 +39,23 @@ describe('LessonPlanDocumentsComponent', () => {
     expect(track).toHaveBeenCalledWith('lesson-plan-downloaded', { format: 'pdf', kind: 'checklist' });
   });
 
+  it('keeps downloads disabled before the plan is saved (generate/draft mode)', () => {
+    const downloader = spyOn(component, 'downloader');
+    component.mode = 'generate';
+    component.downloadDocument('planDoc');
+    expect(downloader).not.toHaveBeenCalled();
+  });
+
+  it('enables downloads in view mode, where a saved plan now lands', () => {
+    const downloader = spyOn(component, 'downloader');
+    component.mode = 'view';
+    component.isLesson = true;
+    component.planDetails = { lesson: { chapter: {}, subjects: { name: 'Science' } } };
+    component.sections = [];
+    component.downloadDocument('planDoc');
+    expect(downloader).toHaveBeenCalledTimes(1);
+  });
+
   it('downloader should not track an unknown download type', () => {
     const track = spyOn(TestBed.inject(UmamiService), 'track');
     component.downloader('unknown', [], {}, 'file');
