@@ -194,7 +194,7 @@ async function copy(p, id, body) {
   const clone = new SavedItem({
     schoolId: p.schoolId, teacherId: p.userId, sectionId: body.sectionId, sectionLabel: body.sectionLabel, kind: item.kind, subtype: item.subtype,
     title: item.title, chapterId: item.chapterId, chapterPath: item.chapterPath, chapterTitle: item.chapterTitle, packVersion: item.packVersion,
-    status: "draft", origin: "copied_from_share", languages: item.languages,
+    status: "draft", origin: "copied_from_share", languages: grant.language && grant.language !== "both" ? [grant.language] : item.languages,
     blocks: selectBlocks(item.blocks, { include: grant.include, language: grant.language ?? "both", audienceKind: grant.audience }),
   });
   clone.searchText = buildSearchText(clone);

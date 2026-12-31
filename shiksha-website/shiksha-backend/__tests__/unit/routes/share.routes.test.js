@@ -335,6 +335,7 @@ describe("recipients: view, copy, notes and keys", () => {
     const mine = await SavedItem.findById(made.body.data.id).lean();
     expect(JSON.stringify(mine.blocks)).not.toMatch(/ఒత్తిడి/);
     expect(JSON.stringify(mine.blocks)).toMatch(/Pressure is force/);
+    expect(mine.languages).toEqual(["en"]);
   });
 
   it("an upload is not copied", async () => {
