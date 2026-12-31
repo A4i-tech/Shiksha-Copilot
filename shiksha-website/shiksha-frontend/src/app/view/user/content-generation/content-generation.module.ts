@@ -22,6 +22,7 @@ import { LessonPlanVideosComponent } from './lesson-plan-videos/lesson-plan-vide
 import { LessonPlanDocumentsComponent } from './lesson-plan-documents/lesson-plan-documents.component';
 import { LessonPlanSubjectDetailsComponent } from './lesson-plan-subject-details/lesson-plan-subject-details.component';
 import { PresentationGenerationComponent } from './presentation-generation/presentation-generation.component';
+import { GenerationTileComponent } from 'src/app/shared/components/generation-tile/generation-tile.component';
 
 @NgModule({
   declarations: [
@@ -45,6 +46,7 @@ import { PresentationGenerationComponent } from './presentation-generation/prese
     ModalComponent,
     TranslateModule,
     HasPermissionDirective,
+    GenerationTileComponent,
     PaginationComponent,
     DeleteDetailComponent,
     MarkdownModule.forRoot({
