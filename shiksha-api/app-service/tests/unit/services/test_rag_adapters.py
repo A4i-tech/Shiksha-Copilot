@@ -60,6 +60,15 @@ class TestInMemRagOpsAdapter:
         assert adapter.embedding_llm == mock_embedding_llm
         assert os.path.basename(adapter.persist_dir).startswith(index_path.replace("/", "_"))
 
+    @pytest.mark.parametrize("index_path", ["..\\..\\evil", "../../evil", "a/../../b"])
+    def test_persist_dir_stays_in_temp_dir(
+        self, mock_completion_llm, mock_embedding_llm, index_path
+    ):
+        adapter = InMemRagOpsAdapter(mock_completion_llm, mock_embedding_llm, index_path)
+        name = os.path.basename(adapter.persist_dir)
+        assert os.path.dirname(adapter.persist_dir) == tempfile.gettempdir()
+        assert "." not in name and "\\" not in name
+
     @pytest.mark.asyncio
     async def test_initialize_creates_rag_ops(self, mock_completion_llm, mock_embedding_llm):
         """Test initialize creates InMemRagOps instance."""

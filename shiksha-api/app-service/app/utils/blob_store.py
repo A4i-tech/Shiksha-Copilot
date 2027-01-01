@@ -73,9 +73,12 @@ class BlobStore:
             for item in batch:
                 if item["size"] == 0:
                     continue
+                file_name = item["path"].replace("\\", "/").split("/")[-1].replace(":", "_")
+                if file_name in ("", ".", ".."):
+                    continue
                 result = await obstore.get_async(store, item["path"])
                 data = bytes(await result.bytes_async())
-                local_path = os.path.join(target_folder, item["path"].split("/")[-1])
+                local_path = os.path.join(target_folder, file_name)
                 async with aiofiles.open(local_path, "wb") as f:
                     await f.write(data)
                 downloaded_files.append(local_path)
