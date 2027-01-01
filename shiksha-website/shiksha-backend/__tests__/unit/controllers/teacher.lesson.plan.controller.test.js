@@ -87,13 +87,36 @@ describe("TeacherLessonPlanController", () => {
         1,
         999,
         expect.objectContaining({
-          $or: expect.arrayContaining([
-            { "lesson.name": expect.objectContaining({ $regex: expect.any(RegExp) }) }
-          ])
+          searchFilter: {
+            $or: expect.arrayContaining([
+              { "lesson.name": expect.objectContaining({ $regex: expect.any(RegExp) }) }
+            ])
+          }
         }),
         { createdAt: -1 }
       );
       expect(mockRes.status).toHaveBeenCalledWith(200);
+    });
+
+    it("should keep filter keys at the top level when searching with filters", async () => {
+      mockManager.getByTeacherAndPagination = jest.fn().mockResolvedValue({ success: true, data: [] });
+      mockReq.query = { search: "math", filter: { type: "all", isGenerated: "false", searchFilter: { injected: true } } };
+
+      await controller.getByTeacherAndPagination(mockReq, mockRes);
+
+      const filters = mockManager.getByTeacherAndPagination.mock.calls[0][3];
+      expect(filters).toMatchObject({ type: "all", isGenerated: "false" });
+      expect(filters).not.toHaveProperty("$and");
+      expect(filters.searchFilter).toEqual({ $or: expect.any(Array) });
+    });
+
+    it("should not pass a client-supplied searchFilter when there is no search", async () => {
+      mockManager.getByTeacherAndPagination = jest.fn().mockResolvedValue({ success: true, data: [] });
+      mockReq.query = { filter: { type: "all", searchFilter: { injected: true } } };
+
+      await controller.getByTeacherAndPagination(mockReq, mockRes);
+
+      expect(mockManager.getByTeacherAndPagination.mock.calls[0][3].searchFilter).toBeUndefined();
     });
 
     it("should handle errors", async () => {

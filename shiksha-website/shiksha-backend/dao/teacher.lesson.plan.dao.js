@@ -69,8 +69,9 @@ class TeacherLessonPlanDao extends BaseDao {
 		sort = {}
 	) {
 		filters = { ...filters };
-		const { fields } = filters;
+		const { fields, searchFilter } = filters;
 		delete filters.fields;
+		delete filters.searchFilter;
 		const processedFilters = {};
 
 		for (const key in filters) {
@@ -134,6 +135,12 @@ class TeacherLessonPlanDao extends BaseDao {
 
 		if (processedFilters['lesson.chapter.medium'] === "kannada" && processedFilters['lesson.subject']?.startsWith("english")) {
 			delete processedFilters['lesson.chapter.medium']
+		}
+
+		// AND the search clause in last, so it neither overwrites nor is overwritten by the
+		// $or (isGenerated=false) or $and (isGenerated=true) set above.
+		if (searchFilter) {
+			processedFilters["$and"] = [...(processedFilters["$and"] || []), searchFilter];
 		}
 
 		let results =
