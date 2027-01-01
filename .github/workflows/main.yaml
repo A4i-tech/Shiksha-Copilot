@@ -81,6 +81,7 @@ jobs:
       environment: production
       api_url: ${{ needs.cd-backend-prod.result == 'success' && format('{0}/api', needs.cd-backend-prod.outputs['service-url']) || '' }}
       turnstile_site_key: ${{ vars.TURNSTILE_SITE_KEY }}
+      journey_url: ${{ vars.JOURNEY_URL }}
 
   health-check:
     name: Health Check

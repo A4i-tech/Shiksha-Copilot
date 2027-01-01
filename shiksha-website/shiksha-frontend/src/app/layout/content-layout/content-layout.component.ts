@@ -1,4 +1,5 @@
-import { Component } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
+import { AgenticJourneyPromptService } from '../../core/services/agentic-journey-prompt.service';
 import { LoaderMessageService } from '../../core/services/loader-message.service';
 
 @Component({
@@ -6,10 +7,14 @@ import { LoaderMessageService } from '../../core/services/loader-message.service
   templateUrl: './content-layout.component.html',
   styleUrls: ['./content-layout.component.scss']
 })
-export class ContentLayoutComponent {
+export class ContentLayoutComponent implements OnInit {
   isSidebarOpen: boolean = false;
 
-  constructor(public loaderMessage: LoaderMessageService) {}
+  constructor(public loaderMessage: LoaderMessageService, private agenticPrompt: AgenticJourneyPromptService) {}
+
+  ngOnInit() {
+    this.agenticPrompt.maybeShow();
+  }
 
   toggleSidebar() {
     this.isSidebarOpen = !this.isSidebarOpen;

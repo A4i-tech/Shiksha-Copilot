@@ -7,6 +7,7 @@ const MasterSubject = require("../models/master.subject.model");
 const Question = require("../models/question.model");
 const RegeneratedLessonResource = require("../models/regenerate.lesson.resource.model");
 const Role = require("../models/role.model");
+const Schedule = require("../models/schedule.model");
 const School = require("../models/school.model");
 const SchoolClass = require("../models/school.class.model");
 const TeacherTrainingBatch = require("../models/teacher.training.batch.model");
@@ -82,7 +83,7 @@ exports.fixtures = async function fixtures(req, res) {
 exports.cleanup = async function cleanup(req, res) {
   const {
     roles, users, schools, classes, auditLogs, content, activities, batches, blobs = [],
-    subjects = [], chapters = [], lessonPlans = [], resources = [], questions = [],
+    subjects = [], chapters = [], lessonPlans = [], resources = [], questions = [], schedules = [],
   } = req.body;
   await Promise.all([
     AuditLog.deleteMany({ $or: [{ userId: { $in: users } }, { _id: { $in: auditLogs } }] }),
@@ -97,6 +98,7 @@ exports.cleanup = async function cleanup(req, res) {
     Chapter.deleteMany({ _id: { $in: chapters } }),
     MasterResource.deleteMany({ _id: { $in: resources } }),
     Question.deleteMany({ _id: { $in: questions } }),
+    Schedule.deleteMany({ _id: { $in: schedules } }),
     ...blobs.map(deleteFromStorage),
   ]);
   res.json({ success: true });

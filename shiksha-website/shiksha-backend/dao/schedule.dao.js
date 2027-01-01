@@ -62,7 +62,8 @@ class ScheduleDao extends BaseDao {
 		medium,
 		teacherId,
 		scheduleDateTime,
-		scheduleId
+		scheduleId,
+		section
 	) {
 		const schedules = await scheduleAggregation.getParallelSchedules(
 			schoolId,
@@ -71,7 +72,8 @@ class ScheduleDao extends BaseDao {
 			medium,
 			teacherId,
 			scheduleDateTime,
-			scheduleId
+			scheduleId,
+			section
 		);
 		return schedules;
 	}

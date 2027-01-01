@@ -11,7 +11,7 @@ exports.isAuthenticated = function isAuthenticated(req, res, next) {
   const { authorization } = req.headers;
   if (!authorization) return res.status(401).json({ success: false, message: "Access Denied" });
 
-  jwt.verify(authorization, JWT_SECRET, async (err, payload) => {
+  jwt.verify(authorization.replace(/^Bearer /i, ""), JWT_SECRET, async (err, payload) => {
     try {
       if (err) return res.status(401).json({ success: false, message: "Session Expired! Please login again." });
 

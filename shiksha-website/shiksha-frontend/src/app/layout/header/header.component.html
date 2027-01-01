@@ -25,6 +25,14 @@
     </svg>
   </button>
   <div class="flex items-center gap-3">
+    <button
+      *ngIf="agentic.canUse()"
+      type="button"
+      (click)="agentic.go()"
+      class="h-11 px-4 rounded-full bg-primary text-white text-sm font-semibold hover:opacity-90"
+    >
+      {{ 'Agentic Journey' | translate }}
+    </button>
     <a
       *ngIf="utilityService.hasPermission(['generation.status.view'])"
       routerLink="/generation-status"

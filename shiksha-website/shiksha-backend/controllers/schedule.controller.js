@@ -1,5 +1,4 @@
 const handleError = require("../helper/handleError");
-const formatApiReponse = require("../helper/response");
 const ScheduleManager = require("../managers/schedule.manager");
 const BaseController = require("./base.controller");
 
@@ -57,6 +56,11 @@ class ScheduleController extends BaseController {
 		}
 
 		handleError(result, res);
+	}
+
+	async getNow(req, res) {
+		const result = await this.manager.getNow(req.user, req.query.now);
+		return res.status(200).json(result);
 	}
 
 	async getMySchedules(req, res) {

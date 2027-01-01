@@ -3,7 +3,9 @@ import { Router } from '@angular/router';
 import { UtilityService } from 'src/app/core/services/utility.service';
 import { MenuItem } from 'src/app/shared/interfaces/menu.interface';
 import { menuItem } from 'src/app/shared/utility/sidebar.util';
+import { journeyUrl } from 'src/environments/runtime-env';
 import { SidebarService } from './sidebar.service';
+import { AgenticJourneyPromptService } from 'src/app/core/services/agentic-journey-prompt.service';
 
 @Component({
   selector: 'app-sidebar',
@@ -12,7 +14,8 @@ import { SidebarService } from './sidebar.service';
 })
 export class SidebarComponent {
   isSidebarOpen: boolean = false;
-  menuItems: MenuItem[] = menuItem;
+  menuItems: (MenuItem & { external?: boolean })[] = menuItem;
+  journeyUrl = journeyUrl;
   
   /**
    * Class constructor
@@ -23,7 +26,8 @@ export class SidebarComponent {
   constructor(
     private router: Router,
     public utilitService: UtilityService,
-    public sidebarService: SidebarService
+    public sidebarService: SidebarService,
+    private agentic: AgenticJourneyPromptService
   ) {
     effect(() => this.isSidebarOpen = this.sidebarService.sidebarOpen());
   }
@@ -32,6 +36,10 @@ export class SidebarComponent {
     event?.stopPropagation();
     this.sidebarService.sidebarOpen.set(false);
     this.sidebarService.headerOptionShow.set(false);
+  }
+
+  openJourney() {
+    this.agentic.go();
   }
 
   /**

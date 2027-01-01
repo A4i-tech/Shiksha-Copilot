@@ -6,6 +6,13 @@ const runMigrations = require("../migrations/migration");
 const QuestionBankCache = require("../models/question.bank.cache.model");
 const QuestionBankConfiguration = require("../models/question.bank.config.model");
 const AuditLog = require("../models/audit.log.model");
+const ProactiveSchoolConfig = require("../models/proactive.school.config.model");
+const StaffAbsence = require("../models/staff.absence.model");
+const CoverAssignment = require("../models/cover.assignment.model");
+const ProactiveCard = require("../models/proactive.card.model");
+const ProactiveContextEvent = require("../models/proactive.context.event.model");
+const ProactiveNotification = require("../models/proactive.notification.model");
+const ProactivePrefs = require("../models/proactive.prefs.model");
 
 class DBService {
 	constructor() {
@@ -32,6 +39,13 @@ class DBService {
 			await Promise.all([
 				QuestionBankCache.createIndexes(),
 				QuestionBankConfiguration.createIndexes(),
+				ProactiveSchoolConfig.createIndexes(),
+				StaffAbsence.createIndexes(),
+				CoverAssignment.createIndexes(),
+				ProactiveCard.createIndexes(),
+				ProactiveContextEvent.createIndexes(),
+				ProactiveNotification.createIndexes(),
+				ProactivePrefs.createIndexes(),
 			]);
 			const ttlIndex = {
 				name: "question_bank_cache_updated_at_ttl",

@@ -143,13 +143,15 @@ class TeacherLessonPlanManager extends BaseManager {
 		return !!lessonPlan;
 	}
 
-	async _loadLessonContext(teacherId, lessonId) {
+	async _loadLessonContext(teacherId, lessonId, templateWorkFlowId) {
 		const masterLesson = await this.masterLessonDao.getById(lessonId);
 		if (!masterLesson) {
 			throw new AppError("This lesson could not be found. Reload the page, select the lesson again, and retry.", 404);
 		}
 		await assertRegeneratedAccess(this.dao, teacherId, masterLesson);
-		const template = await this.lessonPlanTemplateDao.getById(masterLesson.templateId);
+		const template = templateWorkFlowId
+			? await this.lessonPlanTemplateDao.getOne({ workFlowId: templateWorkFlowId })
+			: await this.lessonPlanTemplateDao.getById(masterLesson.templateId);
 		if (!template) {
 			throw new AppError(`Lesson plan template ${masterLesson.templateId} not found for master lesson ${masterLesson._id}`, 404);
 		}
@@ -214,7 +216,7 @@ class TeacherLessonPlanManager extends BaseManager {
 		}
 	}
 
-	_createRegeneratedLesson({ masterLesson, chapter, subject }, name, learningOutcomes) {
+	_createRegeneratedLesson({ masterLesson, chapter, subject, template }, name, learningOutcomes) {
 		return this.masterLessonDao.create({
 			name,
 			isAll: masterLesson.isAll,
@@ -226,7 +228,7 @@ class TeacherLessonPlanManager extends BaseManager {
 			subject: subject.subjectName,
 			learningOutcomes,
 			isRegenerated: true,
-			templateId: masterLesson.templateId,
+			templateId: template._id,
 		});
 	}
 
@@ -288,7 +290,7 @@ class TeacherLessonPlanManager extends BaseManager {
 		if(regenerationCount >= REGENERATION_LIMIT){
 			return formatApiReponse(false, `Daily regeneration limit of ${REGENERATION_LIMIT} has been reached.`, null);
 		}
-		const context = await this._loadLessonContext(teacherId, payload.lessonId);
+		const context = await this._loadLessonContext(teacherId, payload.lessonId, payload.templateWorkFlowId);
 		const { masterLesson, template, chapter, subject } = context;
 		const highestVersionEntry = await this.regeneratedLessonResource.getOne({
 			isLoGeneratedContent: true,
@@ -302,7 +304,7 @@ class TeacherLessonPlanManager extends BaseManager {
 		if (!lesson) {
 			throw new Error("Failed to create new teacher master lesson");
 		}
-		const requestData = this._createBotPayload(chapter, subject, payload, template);
+		const requestData = this._createBotPayload(chapter, subject, payload, template, teacherId);
 		const result = await this._startRun(requestData, lesson);
 
 		const teacherLessonPlanData = {
@@ -332,7 +334,13 @@ class TeacherLessonPlanManager extends BaseManager {
 			_version: version,
 		});
 
-		return formatApiReponse(true, "Generation is in progress!",{data: result.data, requestData, lessonId: lesson._id});
+		return formatApiReponse(true, "Generation is in progress!", {
+			data: result.data,
+			planId: String(newTeacherLessonPlan._id),
+			lessonId: String(newTeacherLessonPlan.lessonId),
+			instanceId: result.data.instance_id,
+			status: "running",
+		});
 	}
 
 	async getResourcePlanById(teacherId, resourcePlanId) {
@@ -472,7 +480,7 @@ class TeacherLessonPlanManager extends BaseManager {
 		);
 		payload.learningOutcomes = masterLesson.learningOutcomes;
 		const lesson = await this._createRegeneratedLesson(context, masterLesson.name, masterLesson.learningOutcomes);
-		const requestData = this._createBotPayload(chapter, subject, payload, template);
+		const requestData = this._createBotPayload(chapter, subject, payload, template, teacherId);
 		const result = await this._startRun(requestData, lesson);
 
 		const feedbackPayload = {
@@ -827,7 +835,7 @@ async deleteResourceMedia(teacherId, resourceId, data) {
 			);
 		}
 
-		let requestData = this._createBotPayload(chapter, subject, payload, template);
+		let requestData = this._createBotPayload(chapter, subject, payload, template, teacherId);
 		const result = await postToCopilotBot(requestData);
 		regeneratedLog.status="running";
 		teacherLessonPlan.status ="running";
@@ -856,7 +864,7 @@ const payloadSections =[]
 		 return {sections:payloadSections}
 	}
 
-	_createBotPayload(chapter, subject, payload, template) {
+	_createBotPayload(chapter, subject, payload, template, teacherId) {
 	const subjectString = subject.name.trim().toLowerCase();
     const pattern = /^english(?:\s+\d+(_\d+)?)?$/;
     const isEnglish = pattern.test(subjectString);
@@ -868,7 +876,7 @@ const payloadSections =[]
 	}
 
 		return {
-			user_id: "ADMIN",
+			user_id: String(teacherId),
 			workflow:formatTemplate(template),
 			lp_id: payload.lessonId,
 			lp_level: payload.isAll ? "CHAPTER" : "SUBTOPIC",
@@ -881,6 +889,8 @@ const payloadSections =[]
 			},
 			subtopics: payload.isAll ? [] : (payload?.subTopics ?? []),
 			lesson_plan: payload?.lessonPlan || null,
+			...(payload.classContext && { class_context: payload.classContext }),
+			...(payload.promptVariables && { prompt_variables: payload.promptVariables }),
 		};
 	}
 

@@ -6,6 +6,10 @@ const overlap = require("../helper/overlap")
 const { schoolDependency } = require("../helper/permission.helper");
 const { isResourceAllowed } = require("../helper/scope.helper");
 const School = require("../models/school.model");
+const Schedule = require("../models/schedule.model");
+const timetableManager = require("./timetable.manager");
+const { sectionId } = require("../helper/section.helper");
+const { localParts, zonedToUtc, addDays } = require("../helper/school.time.helper");
 
 /** @extends {BaseManager<ScheduleDao>} */
 class ScheduleManager extends BaseManager {
@@ -56,7 +60,9 @@ class ScheduleManager extends BaseManager {
 			board,
 			medium,
 			teacherId,
-			scheduleDateTime
+			scheduleDateTime,
+			undefined,
+			req.body.section
 		);
 
 		if (!parallelSchedules.canSchedule) {
@@ -67,7 +73,8 @@ class ScheduleManager extends BaseManager {
 			);
 		}
 
-		let data = await this.dao.create({ ...req.body, teacherId, schoolId });
+		const sectionIdValue = req.body.section ? sectionId(String(schoolId), board, medium, teacherClass, req.body.section, req.body.subject) : undefined;
+		let data = await this.dao.create({ ...req.body, teacherId, schoolId, sectionId: sectionIdValue });
 		if (data) {
 			return formatApiReponse(true, "schedule created successfully!", data);
 		}
@@ -135,7 +142,8 @@ class ScheduleManager extends BaseManager {
 			medium,
 			teacherId,
 			scheduleDateTime,
-			scheduleId
+			scheduleId,
+			data.section
 		);
 
 		if (!parallelSchedules.canSchedule) {
@@ -146,7 +154,8 @@ class ScheduleManager extends BaseManager {
 			);
 		}
 
-		schedule = await this.dao.update(scheduleId, { ...data, teacherId, schoolId });
+		const sectionIdValue = data.section ? sectionId(String(schoolId), board, medium, teacherClass, data.section, data.subject) : undefined;
+		schedule = await this.dao.update(scheduleId, { ...data, teacherId, schoolId, sectionId: sectionIdValue });
 
 		return formatApiReponse(true, "update success!", schedule);
 	}
@@ -204,6 +213,36 @@ class ScheduleManager extends BaseManager {
 		}
 
 		return formatApiReponse(true, "", schedules);
+	}
+
+	async getNow(user, nowIso) {
+		const devNow = process.env.SHIKSHA_DEVTOOLS === "true" && nowIso ? new Date(nowIso) : null;
+		if (devNow && isNaN(devNow)) throw new AppError("now must be an ISO date-time, for example 2026-12-02T10:00:00Z", 400);
+		const { date, time } = localParts(devNow || new Date());
+		const weekday = new Date(`${date}T00:00:00Z`).getUTCDay() || 7;
+		const inSlot = (t) => t.fromTime <= time && time < t.toTime;
+		const pick = (source, e, sec) => ({ inClass: true, source, until: e.toTime, class: e.class, section: e.section, subject: e.subject, sectionId: sec });
+		const none = { inClass: false, source: "none", until: null, class: null, section: null, subject: null, sectionId: null };
+
+		const slots = await timetableManager.get(user);
+		if (slots.length) {
+			const hit = slots.find((s) => s.dayOfWeek === weekday && inSlot(s));
+			return formatApiReponse(true, "", hit ? pick("timetable", hit, hit.sectionId) : { ...none, source: "timetable" });
+		}
+
+		const schedules = await Schedule.find({
+			teacherId: user._id,
+			isDeleted: false,
+			"scheduleDateTime.date": { $gte: zonedToUtc(date, "00:00"), $lt: zonedToUtc(addDays(date, 1), "00:00") },
+		}).lean();
+		for (const sch of schedules) {
+			const t = sch.scheduleDateTime.find((x) => x.date >= zonedToUtc(date, "00:00") && x.date < zonedToUtc(addDays(date, 1), "00:00") && inSlot(x));
+			if (t) {
+				const sec = sch.section ? sectionId(String(sch.schoolId), sch.board, sch.medium, sch.class, sch.section, sch.subject) : null;
+				return formatApiReponse(true, "", pick("schedule", { ...t, class: sch.class, section: sch.section || null, subject: sch.subject }, sec));
+			}
+		}
+		return formatApiReponse(true, "", none);
 	}
 
 	async getById(req) {

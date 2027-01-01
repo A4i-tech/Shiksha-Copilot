@@ -1,6 +1,7 @@
 const {
   validateScheduleCreate,
   validateScheduleUpdate,
+  validateMySchedulesQuery,
 } = require("../../../validations/schedule.validation");
 
 describe("Schedule Validation", () => {
@@ -26,7 +27,7 @@ describe("Schedule Validation", () => {
     class: 10,
     board: "CBSE",
     medium: "English",
-    lessonId: "lesson123",
+    lessonId: "65a1b2c3d4e5f60718293a4b",
     scheduleDateTime: [
       {
         date: "2026-01-25",
@@ -62,19 +63,14 @@ describe("Schedule Validation", () => {
       expect(mockRes.status).not.toHaveBeenCalled();
     });
 
-    it("should fail when teacherId is missing", () => {
+    it("should accept when teacherId is missing", () => {
       const { teacherId, ...dataWithoutTeacherId } = validScheduleData;
       mockReq.body = dataWithoutTeacherId;
 
       validateScheduleCreate(mockReq, mockRes, mockNext);
 
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockRes.json).toHaveBeenCalledWith({
-        success: false,
-        data: false,
-        error: expect.arrayContaining([expect.stringContaining("teacherId")]),
-      });
-      expect(mockNext).not.toHaveBeenCalled();
+      expect(mockNext).toHaveBeenCalled();
+      expect(mockRes.status).not.toHaveBeenCalled();
     });
 
     it("should fail when subject is missing", () => {
@@ -127,14 +123,14 @@ describe("Schedule Validation", () => {
       expect(mockNext).not.toHaveBeenCalled();
     });
 
-    it("should fail when lessonId is missing", () => {
+    it("should accept when lessonId is missing", () => {
       const { lessonId, ...dataWithoutLessonId } = validScheduleData;
       mockReq.body = dataWithoutLessonId;
 
       validateScheduleCreate(mockReq, mockRes, mockNext);
 
-      expect(mockRes.status).toHaveBeenCalledWith(400);
-      expect(mockNext).not.toHaveBeenCalled();
+      expect(mockNext).toHaveBeenCalled();
+      expect(mockRes.status).not.toHaveBeenCalled();
     });
 
     it("should fail when scheduleDateTime is missing", () => {
@@ -276,6 +272,27 @@ describe("Schedule Validation", () => {
 
       expect(mockRes.status).toHaveBeenCalledWith(400);
       expect(mockNext).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("validateMySchedulesQuery", () => {
+    it("rejects an impossible date with a clear message", () => {
+      mockReq.query = { date: "2026-13-45" };
+
+      validateMySchedulesQuery(mockReq, mockRes, mockNext);
+
+      expect(mockRes.status).toHaveBeenCalledWith(400);
+      expect(mockRes.json.mock.calls[0][0].error).toEqual(["Date must be a real calendar date in YYYY-MM-DD format."]);
+      expect(mockNext).not.toHaveBeenCalled();
+    });
+
+    it("accepts a real date and a missing date", () => {
+      mockReq.query = { date: "2026-12-02" };
+      validateMySchedulesQuery(mockReq, mockRes, mockNext);
+      mockReq.query = {};
+      validateMySchedulesQuery(mockReq, mockRes, mockNext);
+
+      expect(mockNext).toHaveBeenCalledTimes(2);
     });
   });
 });

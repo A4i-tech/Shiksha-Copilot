@@ -225,6 +225,23 @@ class LessonPlanContent(BaseModel):
     sections: list[Section] = []
 
 
+class Resources(BaseModel):
+    projector: bool = False
+    chalk_only: bool = True
+    power: bool = True
+
+
+class ClassContext(BaseModel):
+    period_minutes: Literal[30, 45] = 45
+    class_size: int | None = Field(None, ge=1, le=120)
+    expected_attendance: int | None = Field(None, ge=1, le=120)
+    resources: Resources = Field(default_factory=Resources)
+    weather: Literal["normal", "rain", "heat"] | None = None
+    language: Literal["en", "te", "both"] = "en"
+    section_minutes: dict[str, int] = Field(default_factory=dict)
+    record_summary: str | None = Field(None, max_length=1500)
+
+
 class LessonPlanGenerationInput(BaseModel):
     user_id: str = "ADMIN"
     workflow: Workflow
@@ -238,6 +255,7 @@ class LessonPlanGenerationInput(BaseModel):
     lesson_plan: LessonPlanContent | None = None
     prompt_variables: dict[str, str] = {}
     additional_context: str | None = None
+    class_context: ClassContext | None = None
     created_at: int = Field(default_factory=lambda: int(time.time()))
 
     @field_validator("additional_context")
@@ -529,6 +547,7 @@ class Prompts(BaseModel):
     rag_answer: str
     journey: str
     additional: str
+    class_context: str
     fresh: FreshPrompts
     regen: RegenPrompts
     resource: ResourcePrompts
@@ -633,6 +652,57 @@ class SectionGraph(BaseModel, Step):
             )
         return inp.prompt_variables[name]
 
+    def _class_context(
+        self, inp: LessonPlanGenerationInput, sec: SectionDef
+    ) -> str:
+        cc = inp.class_context
+        if cc is None:
+            return ""
+        lines = [f"This plan is for ONE period of {cc.period_minutes} minutes."]
+        if (minutes := cc.section_minutes.get(sec.id)) is not None:
+            lines[0] += f" This section must take {minutes} minutes."
+        students = []
+        if cc.class_size and cc.expected_attendance:
+            students.append(
+                f"Class of about {cc.class_size} students; about "
+                f"{cc.expected_attendance} expected today. "
+                "Plan for the expected number."
+            )
+        elif cc.class_size:
+            students.append(f"Class of about {cc.class_size} students.")
+        elif cc.expected_attendance:
+            students.append(
+                f"About {cc.expected_attendance} students expected today. "
+                "Plan for the expected number."
+            )
+        lines += students
+        room = (
+            "has a projector" if cc.resources.projector else "chalk and board only"
+        )
+        room = f"Room: {room}."
+        if not cc.resources.power:
+            room += " No reliable power: do not use anything that needs power."
+        lines.append(room)
+        if cc.weather == "rain":
+            lines.append("It is raining: keep every activity indoors.")
+        lines.append(
+            {
+                "en": "Write in English.",
+                "te": "Write in Telugu with technical terms in English in brackets.",
+                "both": "Write in English, then the same in Telugu.",
+            }[cc.language]
+        )
+        if cc.record_summary:
+            lines.append(
+                "What happened in this class so far (class-level notes from "
+                f"the teacher's record): {cc.record_summary}"
+            )
+            lines.append(
+                "Start with a two-line recap of what the class already did, "
+                "then move on. Do not restart the topic."
+            )
+        return self.prompts.class_context.format(text="\n".join(lines))
+
     def _synthesis(
         self,
         inp: LessonPlanGenerationInput,
@@ -661,6 +731,7 @@ class SectionGraph(BaseModel, Step):
             )
             if inp.additional_context
             else "",
+            "class_context": self._class_context(inp, sec),
             "description": subst(dedent(sec.description)),
             "rag": variant_prompts.rag if mode == "rag" else "",
             "format": variant_prompts.json_format.format(
