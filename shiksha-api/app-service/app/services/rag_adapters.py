@@ -6,6 +6,7 @@ like InMemRagOps and QdrantRagOps through a common interface.
 """
 
 import os
+import re
 import shutil
 import logging
 import tempfile
@@ -117,8 +118,9 @@ class InMemRagOpsAdapter(BaseRagAdapter):
         super().__init__(completion_llm, embedding_llm)
         self.index_path = index_path
         self._blob_store = BlobStore()
+        safe_name = re.sub(r"[^\w-]", "_", index_path)
         self.persist_dir = os.path.join(
-            tempfile.gettempdir(), f"{index_path.replace('/', '_')}_{uuid.uuid4().hex}"
+            tempfile.gettempdir(), f"{safe_name}_{uuid.uuid4().hex}"
         )
 
     async def initialize(self) -> InMemRagOps:

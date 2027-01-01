@@ -1,4 +1,4 @@
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 
@@ -86,3 +86,33 @@ class TestPrefixValidation:
     async def test_invalid_prefix(self, prefix):
         with pytest.raises(ValueError, match="container/prefix_path"):
             await BlobStore().download_blobs_to_folder(prefix)
+
+
+class TestDownloadFileNames:
+    async def test_blob_names_cannot_escape_target_folder(self, tmp_path):
+        items = [
+            {"path": "idx/..\\..\\evil.txt", "size": 3},
+            {"path": "idx/..", "size": 3},
+            {"path": "idx/.", "size": 3},
+            {"path": "idx/", "size": 3},
+            {"path": "idx/C:evil.txt", "size": 3},
+            {"path": "idx/ok.txt", "size": 3},
+        ]
+        payload = AsyncMock()
+        payload.bytes_async.return_value = b"abc"
+
+        async def fake_list(store, prefix):
+            yield items
+
+        target = tmp_path / "out"
+        with patch.object(blob_store, "get_store"), patch.object(
+            blob_store.obstore, "list", fake_list
+        ), patch.object(blob_store.obstore, "get_async", AsyncMock(return_value=payload)):
+            files = await BlobStore().download_blobs_to_folder("c/idx", str(target))
+
+        assert files == [
+            str(target / "evil.txt"),
+            str(target / "C_evil.txt"),
+            str(target / "ok.txt"),
+        ]
+        assert not (tmp_path / "evil.txt").exists()
